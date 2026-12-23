@@ -41,7 +41,13 @@ public sealed partial class Vault
             Add(entry.AccountName);
             Add(entry.ProxyId?.ToString(CultureInfo.InvariantCulture));
             Add(GetGroupName(entry.GroupId));
-            Add(entry.Note);
+            foreach (var note in ListNotes(entry.SteamId))
+            {
+                Add(note.Kind.ToString());
+                Add(note.Title);
+                Add(note.Value);
+            }
+
             Add(GetSteamPassword(entry.SteamId));
             if (GetDeviceProfile(entry.SteamId) is { } profile)
             {

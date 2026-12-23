@@ -113,7 +113,7 @@ public sealed class VaultProxyTests : IDisposable
         var profile = new BetterSteamAuth.Core.Devices.DeviceProfile("SM-S911B", "Galaxy S23", "14", "UP1A.231005.007", [1, 2, 3]);
         vault.Add(new MaFile { SharedSecret = "abc=", Session = new MaFileSession { SteamId = SteamId } }, proxyId, profile);
         vault.SetAccountGroup(SteamId, "farm-1");
-        vault.SetAccountNote(SteamId, "main account");
+        vault.AddNote(SteamId, NoteKind.ShortText, "", "main account");
         vault.SetSteamPassword(SteamId, "fake-steam-password");
 
         var removed = vault.Remove(SteamId);
@@ -121,7 +121,7 @@ public sealed class VaultProxyTests : IDisposable
 
         vault.Restore(removed);
         var entry = vault.ListAccounts().Single();
-        Assert.Equal((proxyId, "farm-1", "main account"), (entry.ProxyId, vault.GetGroupName(entry.GroupId), entry.Note));
+        Assert.Equal((proxyId, "farm-1", "main account"), (entry.ProxyId, vault.GetGroupName(entry.GroupId), vault.ListNotes(SteamId).Single().Value));
         Assert.Equal("abc=", vault.Load(SteamId).SharedSecret);
         Assert.NotNull(vault.GetDeviceProfile(SteamId));
         Assert.Equal("fake-steam-password", vault.GetSteamPassword(SteamId));
@@ -142,7 +142,7 @@ public sealed class VaultProxyTests : IDisposable
             var profile = new BetterSteamAuth.Core.Devices.DeviceProfile("SM-S911B", "Galaxy S23", "14", "UP1A.231005.007", [1, 2, 3]);
             vault.Add(new MaFile { AccountName = "fake_user", SharedSecret = "abc=", Session = new MaFileSession { SteamId = SteamId } }, proxyId, profile);
             vault.SetAccountGroup(SteamId, "farm-1");
-            vault.SetAccountNote(SteamId, "main account");
+            vault.AddNote(SteamId, NoteKind.ShortText, "", "main account");
             vault.SetSteamPassword(SteamId, "fake-steam-password");
             vault.Remove(SteamId, RemovalReason.Removed);
         }
@@ -155,7 +155,7 @@ public sealed class VaultProxyTests : IDisposable
         reopened.RestoreRemoved(removed);
         Assert.Empty(reopened.ListRemoved());
         var entry = reopened.ListAccounts().Single();
-        Assert.Equal((proxyId, "farm-1", "main account"), (entry.ProxyId, reopened.GetGroupName(entry.GroupId), entry.Note));
+        Assert.Equal((proxyId, "farm-1", "main account"), (entry.ProxyId, reopened.GetGroupName(entry.GroupId), reopened.ListNotes(SteamId).Single().Value));
         Assert.Equal("abc=", reopened.Load(SteamId).SharedSecret);
         Assert.Equal("Galaxy S23", reopened.GetDeviceProfile(SteamId)?.FriendlyName);
         Assert.Equal("fake-steam-password", reopened.GetSteamPassword(SteamId));

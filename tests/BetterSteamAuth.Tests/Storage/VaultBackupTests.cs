@@ -29,7 +29,7 @@ public sealed class VaultBackupTests : IDisposable
             source.Add(NewMaFile(First, "first", "aaa="), proxyId);
             source.Add(NewMaFile(Second, "second", "bbb="));
             source.SetAccountGroup(First, "farm-1");
-            source.SetAccountNote(First, "note");
+            source.AddNote(First, NoteKind.Password, "Email", "fake-email-password");
             source.SetSteamPassword(First, "fake-steam-password");
             source.Remove(Second);
 
@@ -47,7 +47,8 @@ public sealed class VaultBackupTests : IDisposable
         Assert.Equal("aaa=", target.Load(First).SharedSecret);
         Assert.Equal("ccc=", target.Load(Second).SharedSecret);
         var entry = target.ListAccounts().Single(a => a.SteamId == First);
-        Assert.Equal(("farm-1", "note"), (target.GetGroupName(entry.GroupId), entry.Note));
+        Assert.Equal("farm-1", target.GetGroupName(entry.GroupId));
+        Assert.Equal((NoteKind.Password, "Email", "fake-email-password"), target.ListNotes(First).Select(n => (n.Kind, n.Title, n.Value)).Single());
         Assert.Equal("fake-proxy-pw", target.GetProxySettings(entry.ProxyId!.Value)?.Password);
         Assert.Equal("fake-steam-password", target.GetSteamPassword(First));
     }
@@ -127,7 +128,7 @@ public sealed class VaultBackupTests : IDisposable
         vault.SetSetting("backup.last_auto_at", "123");
         Assert.Equal(before, vault.ComputeFingerprint());
 
-        vault.SetAccountNote(First, "changed");
+        vault.AddNote(First, NoteKind.ShortText, "", "changed");
         Assert.NotEqual(before, vault.ComputeFingerprint());
     }
 

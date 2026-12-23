@@ -7,6 +7,7 @@ using BetterSteamAuth.Storage;
 using BetterSteamAuth.App.Resources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Irihi.Avalonia.Shared.Contracts;
 using Ursa.Controls;
 
 namespace BetterSteamAuth.App.ViewModels;
@@ -280,7 +281,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan AutoSignInInterval = TimeSpan.FromMinutes(15);
     private readonly Dictionary<ulong, DateTime> _lastAutoSignIn = [];
     private readonly HashSet<ulong> _signingIn = [];
-    private QrSignInViewModel? _dialog;
+    private IDialogContext? _dialog;
 
     /// <summary>The app is signing this account in by itself right now.</summary>
     public bool IsSigningIn(ulong steamId) => _signingIn.Contains(steamId);
@@ -450,7 +451,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <param name="notice">One line at the top, e.g. about what was just done.</param>
-    public void ShowAccountDetails(ulong steamId, string? notice = null) => SwitchTo(new AccountDetailsViewModel(this, steamId, notice));
+    /// <param name="showNotes">Start at the notes instead of the top.</param>
+    public void ShowAccountDetails(ulong steamId, string? notice = null, bool showNotes = false)
+        => SwitchTo(new AccountDetailsViewModel(this, steamId, notice, showNotes));
 
     /// <summary>Review one waiting sign-in; <paramref name="done"/> leaves after an answer, with a line about it.</summary>
     public void ShowSignInReview(ulong steamId, string accountName, SignInRequest request, bool fromQrCode, Action back, Action<string> done)
@@ -460,9 +463,23 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public async Task ShowQrSignInAsync(ulong steamId, string accountName, Action<string?> leave)
     {
         using var dialog = new QrSignInViewModel(this, steamId, accountName, leave);
+        await ShowDialogAsync<Views.QrSignInView, QrSignInViewModel>(dialog, lightDismiss: true).ConfigureAwait(true);
+    }
+
+    /// <summary>Adds a note of one kind, or edits <paramref name="note"/>. A click outside doesn't close it, so typed text isn't lost.</summary>
+    public async Task ShowNoteDialogAsync(ulong steamId, NoteKind kind, AccountNote? note, Action saved)
+    {
+        using var dialog = new NoteDialogViewModel(this, steamId, kind, note, saved);
+        await ShowDialogAsync<Views.NoteDialogView, NoteDialogViewModel>(dialog, lightDismiss: false).ConfigureAwait(true);
+    }
+
+    private async Task ShowDialogAsync<TView, TViewModel>(TViewModel dialog, bool lightDismiss)
+        where TView : Avalonia.Controls.Control, new()
+        where TViewModel : class, IDialogContext
+    {
         _dialog = dialog;
-        await OverlayDialog.ShowCustomAsync<Views.QrSignInView, QrSignInViewModel, object>(
-            dialog, options: new OverlayDialogOptions { CanLightDismiss = true, CanDragMove = false, IsCloseButtonVisible = true }).ConfigureAwait(true);
+        await OverlayDialog.ShowCustomAsync<TView, TViewModel, object>(
+            dialog, options: new OverlayDialogOptions { CanLightDismiss = lightDismiss, CanDragMove = false, IsCloseButtonVisible = true }).ConfigureAwait(true);
         if (_dialog == dialog)
         {
             _dialog = null;
@@ -737,7 +754,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void CheckAutoBackup() => _ = AutoBackup.RunIfDueAsync(AppVersion);
 
     /// <summary>
-    /// Work that runs while unlocked: confirmation checks for the current accounts, history cleanup once per unlock,
+    /// Work that runs while unlocked: confirmation checks for the current accounts, history and note upkeep once per unlock,
     /// and proxy checks about every 15 minutes, with jitter.
     /// </summary>
     private void StartBackgroundWork()
@@ -747,6 +764,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             _historyMaintained = true;
             vault.MaintainHistory(HistoryDays);
+            vault.SealPlainNotes();
         }
 
         if (_proxyChecksRunning)

@@ -4,6 +4,7 @@
              xmlns:vm="using:BetterSteamAuth.App.ViewModels"
              xmlns:res="using:BetterSteamAuth.App.Resources"
              xmlns:views="using:BetterSteamAuth.App.Views"
+             xmlns:storage="using:BetterSteamAuth.Storage"
              x:Class="BetterSteamAuth.App.Views.AccountDetailsView"
              x:DataType="vm:AccountDetailsViewModel">
   <UserControl.KeyBindings>
@@ -30,6 +31,17 @@
     <Style Selector="Border.row TextBlock.label">
       <Setter Property="VerticalAlignment" Value="Top" />
       <Setter Property="Margin" Value="0,1,0,0" />
+    </Style>
+    <!-- A long note: the text itself is the button that expands it. -->
+    <Style Selector="Button.text">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource SemiColorText0}" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" />
+        </ControlTemplate>
+      </Setter>
     </Style>
     <Style Selector="Border.row Button.action">
       <Setter Property="VerticalAlignment" Value="Top" />
@@ -71,7 +83,7 @@
       </Grid>
     </Border>
 
-    <ScrollViewer>
+    <ScrollViewer Name="Scroller">
       <StackPanel MaxWidth="680" Margin="28,24,28,32" HorizontalAlignment="Stretch">
 
         <!-- Account block -->
@@ -160,6 +172,80 @@
               </Grid>
             </Border>
           </StackPanel>
+        </Border>
+
+        <!-- Notes -->
+        <Grid Name="NotesSection" ColumnDefinitions="*,Auto">
+          <TextBlock Classes="title section" Text="{x:Static res:Strings.Notes}" />
+          <Button Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,4" Theme="{DynamicResource BorderlessButton}" Classes="Primary">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Width="12" Height="12" Data="{StaticResource SemiIconPlus}" />
+              <TextBlock Text="{x:Static res:Strings.AddNote}" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{x:Static res:Strings.NoteShortText}" Command="{Binding AddNoteCommand}" CommandParameter="{x:Static storage:NoteKind.ShortText}" />
+                <MenuItem Header="{x:Static res:Strings.NoteLongText}" Command="{Binding AddNoteCommand}" CommandParameter="{x:Static storage:NoteKind.LongText}" />
+                <MenuItem Header="{x:Static res:Strings.Password}" Command="{Binding AddNoteCommand}" CommandParameter="{x:Static storage:NoteKind.Password}" />
+                <MenuItem Header="{x:Static res:Strings.NoteTotp}" Command="{Binding AddNoteCommand}" CommandParameter="{x:Static storage:NoteKind.Totp}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <TextBlock Classes="hint" Margin="2,0,0,0" Text="{x:Static res:Strings.NotesEmpty}" IsVisible="{Binding !HasNotes}" />
+        <Border Classes="panel" IsVisible="{Binding HasNotes}">
+          <ItemsControl ItemsSource="{Binding Notes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:NoteItemViewModel">
+                <Border Classes="row">
+                  <Panel>
+                    <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="12" IsVisible="{Binding !IsConfirmingDelete}">
+                      <TextBlock Classes="label secondary" TextTrimming="CharacterEllipsis" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
+                      <Panel Grid.Column="1">
+                        <TextBlock TextTrimming="CharacterEllipsis" Text="{Binding Text}" ToolTip.Tip="{Binding Text}" IsVisible="{Binding IsShortText}" />
+                        <Button Classes="text" HorizontalAlignment="Left" Command="{Binding ToggleExpandCommand}" IsVisible="{Binding IsLongText}">
+                          <TextBlock TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="{Binding MaxLines}" Text="{Binding Text}" />
+                        </Button>
+                        <TextBlock FontFamily="{StaticResource Bsa.Font.Code}" TextWrapping="Wrap" Text="{Binding PasswordText}" IsVisible="{Binding IsPassword}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsTotp}">
+                          <TextBlock Classes="code-list" VerticalAlignment="Center" Text="{Binding Code}" />
+                          <TextBlock Classes="caption hint" VerticalAlignment="Center" Text="{Binding SecondsLeftText}" />
+                        </StackPanel>
+                      </Panel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                        <Button Classes="action" Theme="{DynamicResource BorderlessButton}" Padding="8" Command="{Binding ToggleRevealCommand}"
+                                IsVisible="{Binding IsPassword}" AutomationProperties.Name="{Binding RevealLabel}" ToolTip.Tip="{Binding RevealLabel}">
+                          <Panel>
+                            <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconEyeOpened}" IsVisible="{Binding !IsRevealed}" />
+                            <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconEyeClosed}" IsVisible="{Binding IsRevealed}" />
+                          </Panel>
+                        </Button>
+                        <Button Classes="action Primary" Theme="{DynamicResource BorderlessButton}" Content="{Binding CopyLabel}"
+                                Command="{Binding CopyCommand}" />
+                        <Button Classes="action" Theme="{DynamicResource BorderlessButton}" Padding="8"
+                                AutomationProperties.Name="{x:Static res:Strings.More}" ToolTip.Tip="{x:Static res:Strings.More}">
+                          <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconMore}" />
+                          <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                              <MenuItem Header="{x:Static res:Strings.Edit}" Command="{Binding EditCommand}" />
+                              <MenuItem Classes="danger" Header="{x:Static res:Strings.Delete}" Command="{Binding AskDeleteCommand}" />
+                            </MenuFlyout>
+                          </Button.Flyout>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsVisible="{Binding IsConfirmingDelete}">
+                      <TextBlock Classes="label" Text="{x:Static res:Strings.DeleteNoteQuestion}" />
+                      <Button Grid.Column="1" Classes="action" Theme="{DynamicResource BorderlessButton}" Content="{x:Static res:Strings.Cancel}"
+                              Command="{Binding CancelDeleteCommand}" />
+                      <Button Grid.Column="2" Classes="action Danger" Theme="{DynamicResource BorderlessButton}" Content="{x:Static res:Strings.Delete}"
+                              Command="{Binding DeleteCommand}" />
+                    </Grid>
+                  </Panel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </Border>
 
         <!-- Connection -->
@@ -261,20 +347,12 @@
         <TextBlock Classes="title section" Text="{x:Static res:Strings.Organize}" />
         <Border Classes="panel">
           <StackPanel>
-            <Border Classes="row">
+            <Border Classes="row last">
               <Grid ColumnDefinitions="170,*" ColumnSpacing="12">
                 <TextBlock Classes="label secondary" Margin="0,8,0,0" Text="{x:Static res:Strings.Group}" />
                 <AutoCompleteBox Grid.Column="1" ItemsSource="{Binding Groups}" Text="{Binding GroupName}"
                                  FilterMode="ContainsOrdinal" MinimumPrefixLength="0" PlaceholderText="{x:Static res:Strings.NoGroup}"
                                  AutomationProperties.Name="{x:Static res:Strings.Group}" />
-              </Grid>
-            </Border>
-            <Border Classes="row last">
-              <Grid ColumnDefinitions="170,*" ColumnSpacing="12">
-                <TextBlock Classes="label secondary" Margin="0,8,0,0" Text="{x:Static res:Strings.Note}" />
-                <TextBox Grid.Column="1" Classes="TextArea" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
-                         PlaceholderText="{x:Static res:Strings.NotePlaceholder}" Text="{Binding Note}"
-                         AutomationProperties.Name="{x:Static res:Strings.Note}" />
               </Grid>
             </Border>
           </StackPanel>

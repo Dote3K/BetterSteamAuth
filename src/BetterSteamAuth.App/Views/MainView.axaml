@@ -127,6 +127,9 @@
                     <MenuItem Header="{x:Static res:Strings.ViewHistory}"
                               Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenHistoryCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{x:Static res:Strings.Notes}"
+                              Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenNotesCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{x:Static res:Strings.QrSignInMenu}"
                               Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).QrSignInCommand}"
                               CommandParameter="{Binding}" />

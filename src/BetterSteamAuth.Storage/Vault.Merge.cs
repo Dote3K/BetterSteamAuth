@@ -23,7 +23,8 @@ public sealed partial class Vault
 
     /// <summary>
     /// Adds the accounts this vault doesn't have, with their proxy (added to the pool if missing), group,
-    /// note, device profile, and saved password. Accounts already here are left as they are. Returns how many were added.
+    /// notes, device profile, and saved password. Accounts already here are left as they are. Returns how many were added.
+    /// Without an app password, password and 2FA notes are left out (<see cref="CountNotesLeftOut"/>).
     /// </summary>
     public int MergeFrom(Vault source)
     {
@@ -43,7 +44,7 @@ public sealed partial class Vault
                 : null;
             Add(maFile, proxyId, source.GetDeviceProfile(entry.SteamId));
             SetAccountGroup(entry.SteamId, source.GetGroupName(entry.GroupId));
-            SetAccountNote(entry.SteamId, entry.Note);
+            MergeNotes(source, entry.SteamId);
             if (CanSaveSteamPasswords && source.GetSteamPassword(entry.SteamId) is { } password)
             {
                 SetSteamPassword(entry.SteamId, password);

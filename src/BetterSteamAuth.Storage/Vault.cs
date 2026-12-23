@@ -16,7 +16,6 @@ public sealed record AccountEntry(
     string FileName,
     long? ProxyId,
     long? GroupId,
-    string? Note,
     int SortOrder);
 
 /// <summary>
@@ -209,7 +208,7 @@ public sealed partial class Vault : IDisposable
         using var connection = _db.Open();
         return connection.Query<AccountRow>(
                 "SELECT steam_id AS SteamId, account_name AS AccountName, filename AS FileName, proxy_id AS ProxyId, " +
-                "group_id AS GroupId, note AS Note, sort_order AS SortOrder FROM accounts ORDER BY sort_order, steam_id")
+                "group_id AS GroupId, sort_order AS SortOrder FROM accounts ORDER BY sort_order, steam_id")
             .Select(r => r.ToEntry())
             .ToList();
     }
@@ -253,7 +252,7 @@ public sealed partial class Vault : IDisposable
         }
 
         tx.Commit();
-        return new AccountEntry(steamId, IsEncrypted ? null : maFile.AccountName, fileName, proxyId, null, null, 0);
+        return new AccountEntry(steamId, IsEncrypted ? null : maFile.AccountName, fileName, proxyId, null, 0);
     }
 
     /// <summary>The account's generated device profile, or null for imported accounts (default profile).</summary>
@@ -341,7 +340,7 @@ public sealed partial class Vault : IDisposable
             tx.Commit();
         }
 
-        return new RemovedAccount(entry ?? new AccountEntry(steamId, null, FileNameFor(steamId), null, null, null, 0), trashPath, profile)
+        return new RemovedAccount(entry ?? new AccountEntry(steamId, null, FileNameFor(steamId), null, null, 0), trashPath, profile)
         {
             PasswordSecret = password.Secret,
             PasswordNonce = password.Nonce,
@@ -377,11 +376,11 @@ public sealed partial class Vault : IDisposable
         }
 
         connection.Execute(
-            "INSERT INTO accounts(steam_id, account_name, filename, proxy_id, group_id, note, password_enc, password_nonce, sort_order, created_at, updated_at) " +
-            "VALUES (@id, @name, @file, (SELECT id FROM proxies WHERE id = @proxyId), (SELECT id FROM groups WHERE id = @groupId), @note, @secret, @nonce, @sort, @now, @now)",
+            "INSERT INTO accounts(steam_id, account_name, filename, proxy_id, group_id, password_enc, password_nonce, sort_order, created_at, updated_at) " +
+            "VALUES (@id, @name, @file, (SELECT id FROM proxies WHERE id = @proxyId), (SELECT id FROM groups WHERE id = @groupId), @secret, @nonce, @sort, @now, @now)",
             new
             {
-                id = (long)steamId, name = e.AccountName, file = FileNameFor(steamId), proxyId = e.ProxyId, groupId = e.GroupId, note = e.Note,
+                id = (long)steamId, name = e.AccountName, file = FileNameFor(steamId), proxyId = e.ProxyId, groupId = e.GroupId,
                 secret = removed.PasswordSecret, nonce = removed.PasswordNonce, sort = e.SortOrder, now,
             },
             tx);
@@ -456,9 +455,9 @@ public sealed partial class Vault : IDisposable
 
     private sealed record DeviceProfileRow(string Model, string FriendlyName, string AndroidVersion, string BuildId, byte[] MachineId);
 
-    private sealed record AccountRow(long SteamId, string? AccountName, string FileName, long? ProxyId, long? GroupId, string? Note, long SortOrder)
+    private sealed record AccountRow(long SteamId, string? AccountName, string FileName, long? ProxyId, long? GroupId, long SortOrder)
     {
-        public AccountEntry ToEntry() => new((ulong)SteamId, AccountName, FileName, ProxyId, GroupId, Note, (int)SortOrder);
+        public AccountEntry ToEntry() => new((ulong)SteamId, AccountName, FileName, ProxyId, GroupId, (int)SortOrder);
     }
 }
 

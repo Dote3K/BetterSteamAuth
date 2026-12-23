@@ -259,7 +259,9 @@ public sealed partial class Vault
         using (var connection = new SqliteConnection(snapshot))
         {
             connection.Open();
-            connection.Execute("DELETE FROM removed_accounts; PRAGMA journal_mode = DELETE;");
+            connection.Execute("DELETE FROM removed_accounts;");
+            DeleteOrphanNotes(connection);
+            connection.Execute("PRAGMA journal_mode = DELETE;");
         }
 
         foreach (var entry in ListAccounts())

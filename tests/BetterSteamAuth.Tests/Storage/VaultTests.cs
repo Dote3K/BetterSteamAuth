@@ -139,19 +139,19 @@ public sealed class VaultTests : IDisposable
             created.Add(FakeMaFile());
         }
 
-        // Turn it back into a schema-4 database, as an app from before migration 005 left it.
-        Sql("ALTER TABLE confirmation_log DROP COLUMN details; ALTER TABLE confirmation_log DROP COLUMN details_enc; " +
-            "ALTER TABLE confirmation_log DROP COLUMN details_nonce; PRAGMA user_version = 4;");
+        // Turn it back into a schema-5 database, as an app from before migration 006 left it.
+        Sql("DROP TABLE account_notes; ALTER TABLE accounts ADD COLUMN note TEXT; ALTER TABLE removed_accounts ADD COLUMN note TEXT; " +
+            "PRAGMA user_version = 5;");
 
         using (var opened = Vault.Open(_folder))
         {
             Assert.Single(opened.ListAccounts());
         }
 
-        string copy = Path.Combine(_folder, ".backup", "vault.db.before-005");
+        string copy = Path.Combine(_folder, ".backup", "vault.db.before-006");
         Assert.True(File.Exists(copy));
-        Assert.Equal(4L, UserVersion(copy));
-        Assert.Equal(5L, UserVersion(Path.Combine(_folder, "vault.db")));
+        Assert.Equal(5L, UserVersion(copy));
+        Assert.Equal(6L, UserVersion(Path.Combine(_folder, "vault.db")));
     }
 
     // Data from a newer version: refused, and left exactly as it was.

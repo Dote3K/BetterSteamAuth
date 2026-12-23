@@ -290,8 +290,25 @@
   <data name="Organize" xml:space="preserve"><value>Organize</value></data>
   <data name="Group" xml:space="preserve"><value>Group</value></data>
   <data name="NoGroup" xml:space="preserve"><value>No group</value></data>
-  <data name="Note" xml:space="preserve"><value>Note</value></data>
-  <data name="NotePlaceholder" xml:space="preserve"><value>Add a note</value></data>
+  <data name="Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="NotesEmpty" xml:space="preserve"><value>No notes yet.</value></data>
+  <data name="AddNote" xml:space="preserve"><value>Add</value></data>
+  <data name="NoteShortText" xml:space="preserve"><value>Short text</value></data>
+  <data name="NoteLongText" xml:space="preserve"><value>Long text</value></data>
+  <data name="NoteTotp" xml:space="preserve"><value>2FA code</value></data>
+  <data name="NoteTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="NoteOptional" xml:space="preserve"><value>Optional</value></data>
+  <data name="NoteText" xml:space="preserve"><value>Text</value></data>
+  <data name="NoteKeyLabel" xml:space="preserve"><value>Key or otpauth:// link</value></data>
+  <data name="NoteKeyKeep" xml:space="preserve"><value>Leave empty to keep the current key</value></data>
+  <data name="NoteKeyInvalid" xml:space="preserve"><value>This isn't a 2FA key.</value></data>
+  <data name="NoteKeyUnsupported" xml:space="preserve"><value>This type of 2FA key isn't supported.</value></data>
+  <data name="NoteQrNotFound" xml:space="preserve"><value>No 2FA code found.</value></data>
+  <data name="NoteEmpty" xml:space="preserve"><value>Nothing to save yet.</value></data>
+  <data name="PasteQrImage" xml:space="preserve"><value>Paste QR image</value></data>
+  <data name="DeleteNoteQuestion" xml:space="preserve"><value>Delete this note?</value></data>
+  <data name="NoteNeedsPassword" xml:space="preserve"><value>Passwords and 2FA keys are only saved encrypted. Set an app password first.</value></data>
+  <data name="RestoreNotesLeftOutFormat" xml:space="preserve"><value>Password and 2FA notes that won't be restored: {0}. They need an app password.</value></data>
   <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="SteamId64" xml:space="preserve"><value>SteamID64</value></data>
   <data name="Device" xml:space="preserve"><value>Device</value></data>

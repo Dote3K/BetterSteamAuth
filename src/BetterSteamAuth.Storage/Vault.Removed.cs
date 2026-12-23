@@ -72,7 +72,7 @@ public sealed partial class Vault
 
     /// <summary>
     /// Puts a removed account back: the maFile (re-written for this app's current encryption), its proxy if
-    /// still in the pool, group, note, saved password, and device profile.
+    /// still in the pool, group, saved password, and device profile. Its notes and history never left.
     /// </summary>
     public void RestoreRemoved(RemovedEntry removed)
     {
@@ -94,7 +94,7 @@ public sealed partial class Vault
         using var connection = _db.Open();
         var row = removed.Id is { } id
             ? connection.QuerySingleOrDefault<RemovedDetailsRow>(
-                "SELECT proxy_id AS ProxyId, group_name AS GroupName, note AS Note, password_enc AS PasswordSecret, " +
+                "SELECT proxy_id AS ProxyId, group_name AS GroupName, password_enc AS PasswordSecret, " +
                 "password_nonce AS PasswordNonce, device_profile AS DeviceProfile FROM removed_accounts WHERE id = @id", new { id })
             : null;
 
@@ -110,12 +110,12 @@ public sealed partial class Vault
             }
 
             connection.Execute(
-                "INSERT INTO accounts(steam_id, account_name, filename, proxy_id, group_id, note, password_enc, password_nonce, created_at, updated_at) " +
-                "VALUES (@id, @name, @file, (SELECT id FROM proxies WHERE id = @proxyId), @groupId, @note, @secret, @nonce, @now, @now)",
+                "INSERT INTO accounts(steam_id, account_name, filename, proxy_id, group_id, password_enc, password_nonce, created_at, updated_at) " +
+                "VALUES (@id, @name, @file, (SELECT id FROM proxies WHERE id = @proxyId), @groupId, @secret, @nonce, @now, @now)",
                 new
                 {
                     id = (long)removed.SteamId, name = IsEncrypted ? null : maFile.AccountName, file = FileNameFor(removed.SteamId),
-                    proxyId = row?.ProxyId, groupId, note = row?.Note, secret = row?.PasswordSecret, nonce = row?.PasswordNonce, now,
+                    proxyId = row?.ProxyId, groupId, secret = row?.PasswordSecret, nonce = row?.PasswordNonce, now,
                 },
                 tx);
             if (row?.DeviceProfile is { } json && JsonSerializer.Deserialize<DeviceProfile>(json) is { } p)
@@ -147,7 +147,8 @@ public sealed partial class Vault
         using var connection = _db.Open();
         connection.Execute("DELETE FROM removed_accounts WHERE trash_file = @file", new { file = removed.TrashFile });
 
-        // History stays while the account can be restored; once it's gone for good (and not back), so is its history.
+        // History and notes stay while the account can be restored; once it's gone for good (and not back), so are they.
+        DeleteOrphanNotes(connection);
         connection.Execute(
             "DELETE FROM confirmation_log WHERE steam_id = @id AND NOT EXISTS (SELECT 1 FROM accounts WHERE steam_id = @id) " +
             "AND NOT EXISTS (SELECT 1 FROM removed_accounts WHERE steam_id = @id)",
@@ -160,13 +161,13 @@ public sealed partial class Vault
         string trashFile, RemovalReason reason, DeviceProfile? profile, byte[]? passwordSecret, byte[]? passwordNonce)
     {
         return connection.ExecuteScalar<long>(
-            "INSERT INTO removed_accounts(steam_id, account_name, trash_file, reason, removed_at, proxy_id, group_name, note, password_enc, password_nonce, device_profile) " +
-            "VALUES (@id, @name, @file, @reason, @now, @proxyId, (SELECT name FROM groups WHERE id = @groupId), @note, @secret, @nonce, @profile); " +
+            "INSERT INTO removed_accounts(steam_id, account_name, trash_file, reason, removed_at, proxy_id, group_name, password_enc, password_nonce, device_profile) " +
+            "VALUES (@id, @name, @file, @reason, @now, @proxyId, (SELECT name FROM groups WHERE id = @groupId), @secret, @nonce, @profile); " +
             "SELECT last_insert_rowid();",
             new
             {
                 id = (long)steamId, name = entry?.AccountName, file = trashFile, reason = ReasonText(reason), now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                proxyId = entry?.ProxyId, groupId = entry?.GroupId, note = entry?.Note, secret = passwordSecret, nonce = passwordNonce,
+                proxyId = entry?.ProxyId, groupId = entry?.GroupId, secret = passwordSecret, nonce = passwordNonce,
                 profile = profile is null ? null : JsonSerializer.Serialize(profile),
             },
             tx);
@@ -234,5 +235,5 @@ public sealed partial class Vault
 
     private sealed record RemovedRow(long Id, long SteamId, string? AccountName, string TrashFile, string Reason, long RemovedAt);
 
-    private sealed record RemovedDetailsRow(long? ProxyId, string? GroupName, string? Note, byte[]? PasswordSecret, byte[]? PasswordNonce, string? DeviceProfile);
+    private sealed record RemovedDetailsRow(long? ProxyId, string? GroupName, byte[]? PasswordSecret, byte[]? PasswordNonce, string? DeviceProfile);
 }

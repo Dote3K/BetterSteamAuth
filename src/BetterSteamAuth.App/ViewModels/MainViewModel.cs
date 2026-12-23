@@ -370,6 +370,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void OpenNotes(AccountItemViewModel? account)
+    {
+        if ((account ?? SelectedAccount) is { } target)
+        {
+            _shell.ShowAccountDetails(target.SteamId, showNotes: true);
+        }
+    }
+
+    [RelayCommand]
     private Task QrSignInAsync(AccountItemViewModel? account)
         => (account ?? SelectedAccount) is { } target
             ? _shell.ShowQrSignInAsync(target.SteamId, target.Name, notice => _shell.ShowMain(target.SteamId, notice))

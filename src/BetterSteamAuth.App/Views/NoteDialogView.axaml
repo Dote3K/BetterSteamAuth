@@ -1,0 +1,49 @@
+<!-- Dialog: add or edit one note. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BetterSteamAuth.App.ViewModels"
+             xmlns:res="using:BetterSteamAuth.App.Resources"
+             x:Class="BetterSteamAuth.App.Views.NoteDialogView"
+             x:DataType="vm:NoteDialogViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+  </UserControl.KeyBindings>
+
+  <StackPanel Width="320" Margin="24,22,24,24">
+    <TextBlock Classes="title" Margin="0,0,28,14" Text="{Binding Heading}" />
+
+    <!-- No app password yet -->
+    <StackPanel Spacing="14" IsVisible="{Binding NeedsPassword}">
+      <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.NoteNeedsPassword}" />
+      <Button HorizontalAlignment="Stretch" Theme="{DynamicResource SolidButton}" Classes="Primary"
+              Content="{x:Static res:Strings.SetPassword}" Command="{Binding SetPasswordCommand}" />
+    </StackPanel>
+
+    <StackPanel Spacing="4" IsVisible="{Binding CanEdit}">
+      <TextBlock Classes="caption" Text="{x:Static res:Strings.NoteTitle}" />
+      <TextBox Name="TitleBox" Text="{Binding Title}" MaxLength="100" PlaceholderText="{x:Static res:Strings.NoteOptional}"
+               AutomationProperties.Name="{x:Static res:Strings.NoteTitle}" />
+
+      <TextBlock Classes="caption" Margin="0,8,0,0" Text="{Binding ValueLabel}" />
+      <TextBox Name="ShortBox" Text="{Binding Value}" IsVisible="{Binding IsShortText}" AutomationProperties.Name="{Binding ValueLabel}" />
+      <TextBox Name="LongBox" Classes="TextArea" AcceptsReturn="True" TextWrapping="Wrap" Height="140" Text="{Binding Value}"
+               IsVisible="{Binding IsLongText}" AutomationProperties.Name="{Binding ValueLabel}" />
+      <TextBox Name="PasswordBox" Classes="revealPasswordButton" PasswordChar="•" Text="{Binding Value}"
+               IsVisible="{Binding IsPassword}" AutomationProperties.Name="{Binding ValueLabel}" />
+      <StackPanel IsVisible="{Binding IsTotp}" Spacing="4">
+        <TextBox Name="KeyBox" FontFamily="{StaticResource Bsa.Font.Code}" Text="{Binding Value}" PlaceholderText="{Binding KeyHint}"
+                 AutomationProperties.Name="{Binding ValueLabel}" />
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Theme="{DynamicResource BorderlessButton}" Classes="Primary" Padding="4,2" Margin="-4,0,0,0"
+                  Content="{x:Static res:Strings.PasteQrImage}" Command="{Binding PasteImageCommand}" />
+          <TextBlock Grid.Column="2" Classes="code-list" VerticalAlignment="Center" Text="{Binding Code}" />
+        </Grid>
+      </StackPanel>
+
+      <TextBlock Classes="danger" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding Error}"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Button Margin="0,14,0,0" HorizontalAlignment="Stretch" Theme="{DynamicResource SolidButton}" Classes="Primary" IsDefault="True"
+              Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using Avalonia.Media.Imaging;
@@ -41,7 +42,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
     private int _saveCountdown = -1;
     private bool _loading = true;
 
-    public AccountDetailsViewModel(ShellViewModel shell, ulong steamId, string? notice = null)
+    public AccountDetailsViewModel(ShellViewModel shell, ulong steamId, string? notice = null, bool showNotes = false)
     {
         _shell = shell;
         _vault = shell.Vault ?? throw new InvalidOperationException("No vault is open.");
@@ -60,7 +61,6 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
         CanRemoveAuthenticator = _maFile.FullyEnrolled || _vault.GetDeviceProfile(steamId) is null;
         Groups = _vault.ListGroups();
         GroupName = _vault.GetGroupName(entry.GroupId) ?? "";
-        Note = entry.Note ?? "";
         DeviceText = _vault.GetDeviceProfile(steamId) is { } profile
             ? string.Format(CultureInfo.CurrentCulture, DeviceFormat, profile.FriendlyName, profile.AndroidVersion)
             : Strings.FromImportedMaFile;
@@ -73,6 +73,8 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
         RecentHistory = [.. history.Take(RecentHistoryCount).Select(e => new HistoryItemViewModel(e))];
         HasMoreHistory = history.Count > RecentHistoryCount;
         Notice = notice;
+        ShowNotes = showNotes;
+        LoadNotes();
         _loading = false;
 
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => Tick());
@@ -170,7 +172,13 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
     [NotifyPropertyChangedFor(nameof(HasGroupLine))]
     public partial string GroupName { get; set; }
 
-    [ObservableProperty] public partial string Note { get; set; }
+    // Notes
+    public ObservableCollection<NoteItemViewModel> Notes { get; } = [];
+
+    public bool HasNotes => Notes.Count > 0;
+
+    /// <summary>Opened for its notes: the page starts scrolled to them.</summary>
+    public bool ShowNotes { get; }
 
     // Advanced
     public string SteamIdText { get; }
@@ -197,10 +205,8 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
 
     partial void OnSavedForRemoveChanged(bool value) => RemoveError = null;
 
-    // Group and note save shortly after typing stops.
+    // The group saves shortly after typing stops.
     partial void OnGroupNameChanged(string value) => ScheduleSave();
-
-    partial void OnNoteChanged(string value) => ScheduleSave();
 
     public void Dispose()
     {
@@ -209,6 +215,27 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
         _shell.ProxyHealthChanged -= OnProxyHealthChanged;
         _cts.Cancel();
         _cts.Dispose();
+    }
+
+    [RelayCommand]
+    private Task AddNoteAsync(NoteKind kind) => _shell.ShowNoteDialogAsync(_steamId, kind, note: null, saved: LoadNotes);
+
+    private void LoadNotes()
+    {
+        Notes.Clear();
+        foreach (var note in _vault.ListNotes(_steamId))
+        {
+            Notes.Add(new NoteItemViewModel(
+                note, _shell.Platform, _connection.Clock.Now,
+                edit: n => _shell.ShowNoteDialogAsync(_steamId, n.Kind, n, LoadNotes),
+                delete: n =>
+                {
+                    _vault.DeleteNote(n.Id);
+                    LoadNotes();
+                }));
+        }
+
+        OnPropertyChanged(nameof(HasNotes));
     }
 
     [RelayCommand]
@@ -382,6 +409,11 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
 
         SecondsLeftText = string.Format(CultureInfo.CurrentCulture, SecondsLeftFormat, SteamGuardCode.SecondsRemaining(now));
 
+        foreach (var note in Notes)
+        {
+            note.Tick(now);
+        }
+
         if (RevealedCode is not null && --_revealLeft <= 0)
         {
             RevealedCode = null;
@@ -421,7 +453,6 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
 
         _saveCountdown = -1;
         _vault.SetAccountGroup(_steamId, GroupName);
-        _vault.SetAccountNote(_steamId, Note);
     }
 
     private void UpdateSession()

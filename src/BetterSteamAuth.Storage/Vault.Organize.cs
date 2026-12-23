@@ -3,7 +3,7 @@ using Dapper;
 
 namespace BetterSteamAuth.Storage;
 
-/// <summary>Groups, notes and password checks.</summary>
+/// <summary>Groups and password checks.</summary>
 public sealed partial class Vault
 {
     public IReadOnlyList<string> ListGroups()
@@ -41,14 +41,6 @@ public sealed partial class Vault
             new { groupId, id = (long)steamId, now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() }, tx);
         connection.Execute("DELETE FROM groups WHERE id NOT IN (SELECT group_id FROM accounts WHERE group_id IS NOT NULL)", transaction: tx);
         tx.Commit();
-    }
-
-    public void SetAccountNote(ulong steamId, string? note)
-    {
-        using var connection = _db.Open();
-        connection.Execute(
-            "UPDATE accounts SET note = @note, updated_at = @now WHERE steam_id = @id",
-            new { note = string.IsNullOrWhiteSpace(note) ? null : note, id = (long)steamId, now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() });
     }
 
     /// <summary>Checks the app password without changing the lock state (for revealing secrets). Runs the KDF, so it's slow.</summary>
