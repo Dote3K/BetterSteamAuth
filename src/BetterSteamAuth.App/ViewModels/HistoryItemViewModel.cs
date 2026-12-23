@@ -13,6 +13,9 @@ namespace BetterSteamAuth.App.ViewModels;
 /// <param name="withDay">False on the page grouped by day, where only the time is shown.</param>
 public sealed class HistoryItemViewModel(HistoryEntry entry, bool withDay = true)
 {
+    /// <summary>Written to history as the type of a sign-in answer; Steam's own confirmation types are never negative.</summary>
+    public const int SignInType = -1;
+
     private static readonly CompositeFormat AutoFormat = CompositeFormat.Parse(Strings.HistoryAutoFormat);
     private static readonly CompositeFormat TradeFormat = CompositeFormat.Parse(Strings.HistoryTradeFormat);
     private static readonly CompositeFormat ItemsFormat = CompositeFormat.Parse(Strings.TradeItemsFormat);
@@ -26,6 +29,8 @@ public sealed class HistoryItemViewModel(HistoryEntry entry, bool withDay = true
 
     private bool IsPurchase => entry.Type == MobileConfirmation.MarketPurchaseType;
 
+    private bool IsSignIn => entry.Type == SignInType;
+
     public bool IsTrade => Kind == ConfirmationKind.Trade;
 
     public bool IsMarket => Kind == ConfirmationKind.Market;
@@ -34,6 +39,7 @@ public sealed class HistoryItemViewModel(HistoryEntry entry, bool withDay = true
 
     private string KindLabel => Kind switch
     {
+        _ when IsSignIn => Strings.SignInType,
         ConfirmationKind.Trade => Strings.Trade,
         ConfirmationKind.Market => IsPurchase ? Strings.MarketPurchase : Strings.MarketListing,
         _ => Strings.AccountChange,
@@ -67,7 +73,9 @@ public sealed class HistoryItemViewModel(HistoryEntry entry, bool withDay = true
     {
         get
         {
-            string status = !entry.Ok ? Strings.HistoryFailed : entry.Accepted ? Strings.HistoryAccepted : Strings.HistoryRejected;
+            string status = !entry.Ok ? Strings.HistoryFailed
+                : IsSignIn ? (entry.Accepted ? Strings.HistoryApproved : Strings.HistoryDenied)
+                : entry.Accepted ? Strings.HistoryAccepted : Strings.HistoryRejected;
             return entry.Automatic ? string.Format(CultureInfo.CurrentCulture, AutoFormat, status) : status;
         }
     }

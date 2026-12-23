@@ -24,7 +24,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private static readonly CompositeFormat UpdateBarDownloadingFormat = CompositeFormat.Parse(Strings.UpdateBarDownloadingFormat);
     private static readonly CompositeFormat UpdateBarReadyFormat = CompositeFormat.Parse(Strings.UpdateReadyFormat);
     private static readonly CompositeFormat AutoAcceptsTipFormat = CompositeFormat.Parse(Strings.AutoAcceptsTip);
-    private int _removedSecondsLeft = 10 * 4;
+    private const int NoticeSeconds = 10;
+    private const int TicksPerSecond = 4;
+    private static readonly TimeSpan SelectionSettles = TimeSpan.FromMilliseconds(400);
+    private int _removedSecondsLeft = NoticeSeconds * TicksPerSecond;
+    private bool _selectingQuietly;
 
     private readonly List<AccountItemViewModel> _all = [];
     private readonly DispatcherTimer _timer;
@@ -65,8 +69,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         ApplyFilter();
-        SelectedAccount = Accounts.FirstOrDefault(a => a.SteamId == selectSteamId) ?? Accounts.FirstOrDefault();
+        SelectQuietly(Accounts.FirstOrDefault(a => a.SteamId == selectSteamId) ?? Accounts.FirstOrDefault());
+        foreach (var account in _all)
+        {
+            ShowSignIns(account);
+        }
+
         _removed = removed;
+        CanUndoRemove = removed is not null;
         RemovedText = removed is { } r ? string.Format(CultureInfo.CurrentCulture, RemovedFormat, r.Name) : notice;
         Tick();
 
@@ -98,7 +108,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SearchText = "";
         }
 
-        SelectedAccount = Accounts.FirstOrDefault(a => a.SteamId == steamId) ?? SelectedAccount;
+        SelectQuietly(Accounts.FirstOrDefault(a => a.SteamId == steamId) ?? SelectedAccount);
     }
 
     private static bool AutoAcceptsNow(ShellViewModel shell, ulong steamId)
@@ -152,6 +162,67 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             value.Selection = new InboxViewModel(
                 [value], RespondBatchAsync, () => _shell.Monitor.CheckNowAsync(value.SteamId), () => { }, _shell.ConfirmationPolicy);
         }
+
+        if (value is not null && !_selectingQuietly)
+        {
+            _ = CheckSignInsAfterSelectingAsync(value);
+        }
+    }
+
+    /// <summary>Selects without looking for waiting sign-ins, which only the user's own pick does.</summary>
+    private void SelectQuietly(AccountItemViewModel? account)
+    {
+        _selectingQuietly = true;
+        SelectedAccount = account;
+        _selectingQuietly = false;
+    }
+
+    private async Task CheckSignInsAfterSelectingAsync(AccountItemViewModel account)
+    {
+        // Moving through the list with the arrow keys shouldn't ask for every account passed.
+        await Task.Delay(SelectionSettles).ConfigureAwait(true);
+        if (SelectedAccount == account && !_polling.IsCancellationRequested)
+        {
+            await CheckSignInsAsync(account, sayFailure: false).ConfigureAwait(true);
+        }
+    }
+
+    private async Task CheckSignInsAsync(AccountItemViewModel account, bool sayFailure)
+    {
+        if (account.IsLinkPending || _polling.IsCancellationRequested)
+        {
+            return;
+        }
+
+        account.SignInCheckError = null;
+        bool ok = await _shell.SignIns.CheckAsync(account.SteamId, _polling.Token).ConfigureAwait(true);
+        ShowSignIns(account);
+
+        // A problem banner already says why.
+        account.SignInCheckError = !ok && sayFailure && !account.HasProblem ? Strings.SignInCheckFailed : null;
+    }
+
+    private void ShowSignIns(AccountItemViewModel account) => account.SetSignIns(
+        _shell.SignIns.Latest(account.SteamId),
+        request => new SignInRowViewModel(
+            request,
+            r => _shell.ShowSignInReview(
+                account.SteamId, account.Name, r, fromQrCode: false,
+                back: () => _shell.ShowMain(account.SteamId),
+                done: notice => _shell.ShowMain(account.SteamId, notice)),
+            async r =>
+            {
+                await _shell.SignIns.RespondAsync(account.SteamId, r, approve: false).ConfigureAwait(true);
+                ShowSignIns(account);
+                ShowNotice(Strings.SignInDeniedPassword);
+            }));
+
+    /// <summary>One line at the bottom for a few seconds, in place of any other.</summary>
+    private void ShowNotice(string text)
+    {
+        CanUndoRemove = false;
+        _removedSecondsLeft = NoticeSeconds * TicksPerSecond;
+        RemovedText = text;
     }
 
     [ObservableProperty]
@@ -223,7 +294,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool AutoBackupFailed { get; private set; }
 
-    public bool CanUndoRemove => _removed is not null;
+    [ObservableProperty]
+    public partial bool CanUndoRemove { get; private set; }
 
     /// <summary>"Restart to update (1.4.0)" in the ⋯ menu, with a dot on the button, once an update is downloaded and verified.</summary>
     [ObservableProperty]
@@ -317,8 +389,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task RefreshConfirmationsAsync(AccountItemViewModel? account)
-        => (account ?? SelectedAccount) is { } target ? _shell.Monitor.CheckNowAsync(target.SteamId) : Task.CompletedTask;
+    private async Task RefreshConfirmationsAsync(AccountItemViewModel? account)
+    {
+        if ((account ?? SelectedAccount) is { } target)
+        {
+            // First, because it renews an expired session.
+            await _shell.Monitor.CheckNowAsync(target.SteamId).ConfigureAwait(true);
+            await CheckSignInsAsync(target, sayFailure: true).ConfigureAwait(true);
+        }
+    }
 
     [RelayCommand]
     private void OpenInbox() => IsInboxOpen = true;
@@ -556,6 +635,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Accounts.Add(account);
         }
 
-        SelectedAccount = selected is not null && Accounts.Contains(selected) ? selected : Accounts.FirstOrDefault();
+        SelectQuietly(selected is not null && Accounts.Contains(selected) ? selected : Accounts.FirstOrDefault());
     }
 }

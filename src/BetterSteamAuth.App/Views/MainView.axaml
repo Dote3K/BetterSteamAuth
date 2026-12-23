@@ -94,8 +94,8 @@
 
     <!-- Removed {name} · Undo -->
     <Border DockPanel.Dock="Bottom" Classes="divider-top bar" Padding="16,8" IsVisible="{Binding HasRemoved}">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock VerticalAlignment="Center" Text="{Binding RemovedText}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding RemovedText}" />
         <Button Grid.Column="1" Theme="{DynamicResource BorderlessButton}" Classes="Primary"
                 Content="{x:Static res:Strings.Undo}" Command="{Binding UndoRemoveCommand}" IsVisible="{Binding CanUndoRemove}" />
       </Grid>
@@ -238,6 +238,43 @@
                     <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconRefresh}" />
                   </Button>
                 </Grid>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding SignInCheckError}"
+                           IsVisible="{Binding SignInCheckError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- Waiting sign-ins: reviewed on their own page or denied, never selected with the rows below. -->
+                <ItemsControl ItemsSource="{Binding SignIns}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SignInRowViewModel">
+                      <Border Classes="divider-bottom" Padding="0,16">
+                        <Border Classes="danger-row" Background="Transparent">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <Border Classes="conf-icon" VerticalAlignment="Center">
+                              <PathIcon Width="16" Height="16" Classes="danger" Data="{StaticResource SemiIconKey}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.SignInRequest}" />
+                                <TextBlock Grid.Column="1" Classes="caption hint" Text="{x:Static res:Strings.SignInType}" />
+                              </Grid>
+                              <TextBlock Classes="caption" TextWrapping="Wrap" MaxLines="2" Text="{Binding Line}" />
+                              <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{x:Static res:Strings.SignInRowWarning}" />
+                              <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding Error}"
+                                         IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                              <TextBlock Classes="caption" Text="{x:Static res:Strings.Sending}" IsVisible="{Binding IsSending}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+                              <Button Theme="{DynamicResource BorderlessButton}" Classes="Primary Small" Padding="6,2" VerticalAlignment="Center"
+                                      Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />
+                              <Button Classes="quick reject" Command="{Binding DenyCommand}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Deny}" ToolTip.Tip="{x:Static res:Strings.Deny}">
+                                <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconClose}" />
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock Classes="hint" Text="{x:Static res:Strings.NothingToConfirm}" IsVisible="{Binding ShowNothingToConfirm}" />
                 <ItemsControl ItemsSource="{Binding Selection.Entries}">
                   <ItemsControl.ItemTemplate>

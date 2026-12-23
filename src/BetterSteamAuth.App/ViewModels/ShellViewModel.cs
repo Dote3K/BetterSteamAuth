@@ -39,6 +39,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _idleTimer.Start();
         AutoBackup = new AutoBackup(() => Vault);
         Monitor = new ConfirmationMonitor(this);
+        SignIns = new SignInRequests(this);
         _ = new ConfirmationNotifier(Monitor, () => NotifyEnabled, () => Tray, OpenAccountFromNotification);
         Updater = new Updater(() => Vault);
         _autoBackupTimer.Tick += (_, _) =>
@@ -110,6 +111,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Checks every account for confirmations while unlocked, whichever page is open.</summary>
     public ConfirmationMonitor Monitor { get; }
+
+    public SignInRequests SignIns { get; }
 
     partial void OnCurrentPageChanged(ObservableObject? value) => UpdateConfirmationChecks();
 
@@ -275,6 +278,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private const string AutoSignInPausedPrefix = "signin.paused.";
     private static readonly TimeSpan AutoSignInInterval = TimeSpan.FromMinutes(15);
     private readonly Dictionary<ulong, DateTime> _lastAutoSignIn = [];
+    private readonly HashSet<ulong> _signingIn = [];
+
+    /// <summary>The app is signing this account in by itself right now.</summary>
+    public bool IsSigningIn(ulong steamId) => _signingIn.Contains(steamId);
 
     /// <summary>Automatic sign-in stopped after a wrong password or an email code; a manual sign-in resumes it.</summary>
     public bool IsAutoSignInPaused(ulong steamId)
@@ -303,6 +310,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         byte[]? sharedSecret = string.IsNullOrEmpty(maFile.SharedSecret) ? null : Convert.FromBase64String(maFile.SharedSecret);
+        _signingIn.Add(steamId);
         try
         {
             // An email code can't be answered without the user: give up and let them sign in by hand.
@@ -330,6 +338,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            _signingIn.Remove(steamId);
             if (sharedSecret is not null)
             {
                 System.Security.Cryptography.CryptographicOperations.ZeroMemory(sharedSecret);
@@ -414,11 +423,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Updater.CheckIfDue();
     }
 
-    /// <summary>Main window with this account selected.</summary>
-    public void ShowMain(ulong selectSteamId)
+    /// <summary>Main window with this account selected, and optionally a short notice.</summary>
+    public void ShowMain(ulong selectSteamId, string? notice = null)
     {
         StartBackgroundWork();
-        SwitchTo(new MainViewModel(this, selectSteamId));
+        SwitchTo(new MainViewModel(this, selectSteamId, notice: notice));
         CheckAutoBackup();
     }
 
@@ -439,6 +448,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     public void ShowAccountDetails(ulong steamId) => SwitchTo(new AccountDetailsViewModel(this, steamId));
+
+    /// <summary>Review one waiting sign-in; <paramref name="done"/> leaves after an answer, with a line about it.</summary>
+    public void ShowSignInReview(ulong steamId, string accountName, SignInRequest request, bool fromQrCode, Action back, Action<string> done)
+        => SwitchTo(new SignInReviewViewModel(this, steamId, accountName, request, fromQrCode, back, done));
 
     public void ShowAutomation(ulong steamId, string accountName) => SwitchTo(new AutomationViewModel(this, steamId, accountName));
 
@@ -590,6 +603,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         Monitor.Stop();
+        SignIns.Clear();
         _historyMaintained = false;
         Vault.Lock();
         CloseConnections();

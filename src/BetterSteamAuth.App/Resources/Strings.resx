@@ -557,4 +557,35 @@
   <data name="PasswordSetDone" xml:space="preserve"><value>Password set. Your Steam accounts are now encrypted.</value></data>
   <data name="OldDataNotDeletedFormat" xml:space="preserve"><value>Password set, but the old unencrypted folder couldn't be deleted. Delete it yourself: {0}</value></data>
   <data name="PasswordNotSaved" xml:space="preserve"><value>Couldn't save the password. Nothing was changed.</value></data>
+  <data name="SignInRequest" xml:space="preserve"><value>Sign-in request</value></data>
+  <data name="SignInType" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="SignInRowWarning" xml:space="preserve"><value>Approve only if you're signing in right now.</value></data>
+  <data name="Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Deny" xml:space="preserve"><value>Deny</value></data>
+  <data name="Approve" xml:space="preserve"><value>Approve</value></data>
+  <data name="SignInRequestTitleFormat" xml:space="preserve"><value>Sign-in request · {0}</value></data>
+  <data name="AllowSignIn" xml:space="preserve"><value>Allow this sign-in?</value></data>
+  <data name="SignInKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="SignInPlace" xml:space="preserve"><value>Place</value></data>
+  <data name="IpAddress" xml:space="preserve"><value>IP address</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="KindWebBrowser" xml:space="preserve"><value>Web browser</value></data>
+  <data name="KindSteamClient" xml:space="preserve"><value>Steam client</value></data>
+  <data name="KindMobileApp" xml:space="preserve"><value>Steam mobile app</value></data>
+  <data name="KindQrCode" xml:space="preserve"><value>QR code</value></data>
+  <data name="DeviceOnFormat" xml:space="preserve"><value>{0} on {1}</value></data>
+  <data name="SignInHighUsage" xml:space="preserve"><value>Steam sees unusually many sign-ins like this one. Deny it unless you're sure.</value></data>
+  <data name="SignInOtherPlace" xml:space="preserve"><value>This sign-in comes from a different place than this computer.</value></data>
+  <data name="SignInQrWarning" xml:space="preserve"><value>Approve only if this code is on a Steam page you opened yourself.</value></data>
+  <data name="SignInFirstTime" xml:space="preserve"><value>You haven't signed in from here before.</value></data>
+  <data name="SignedInOnFormat" xml:space="preserve"><value>Signed in on {0}</value></data>
+  <data name="SignInDenied" xml:space="preserve"><value>Denied.</value></data>
+  <data name="SignInDeniedPassword" xml:space="preserve"><value>Denied. If this wasn't you, someone knows your password: change it on Steam.</value></data>
+  <data name="SignInGone" xml:space="preserve"><value>This sign-in is no longer waiting.</value></data>
+  <data name="SignInAgainFirst" xml:space="preserve"><value>Sign in to this account again first.</value></data>
+  <data name="SignInNotAccepted" xml:space="preserve"><value>Steam didn't accept the answer. Try again.</value></data>
+  <data name="SignInUnreachable" xml:space="preserve"><value>Couldn't reach Steam. Try again.</value></data>
+  <data name="SignInCheckFailed" xml:space="preserve"><value>Couldn't check for sign-in requests.</value></data>
+  <data name="HistoryApproved" xml:space="preserve"><value>Approved</value></data>
+  <data name="HistoryDenied" xml:space="preserve"><value>Denied</value></data>
 </root>

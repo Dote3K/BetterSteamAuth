@@ -64,7 +64,30 @@ public sealed partial class AccountItemViewModel(ulong steamId, string name, byt
     [NotifyPropertyChangedFor(nameof(ShowNothingToConfirm))]
     public partial bool HasLoaded { get; private set; }
 
-    public bool ShowNothingToConfirm => HasLoaded && PendingCount == 0 && !HasProblem;
+    public bool ShowNothingToConfirm => HasLoaded && PendingCount == 0 && !HasProblem && !HasSignIns;
+
+    /// <summary>Sign-ins waiting for approval, above the confirmations. Not counted in any badge.</summary>
+    public ObservableCollection<SignInRowViewModel> SignIns { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNothingToConfirm))]
+    public partial bool HasSignIns { get; private set; }
+
+    /// <summary>Shown after Refresh when waiting sign-ins couldn't be listed.</summary>
+    [ObservableProperty]
+    public partial string? SignInCheckError { get; set; }
+
+    public void SetSignIns(IReadOnlyList<SignInRequest> latest, Func<SignInRequest, SignInRowViewModel> create)
+    {
+        var existing = SignIns.ToDictionary(s => s.Request.ClientId);
+        SignIns.Clear();
+        foreach (var request in latest.DistinctBy(r => r.ClientId))
+        {
+            SignIns.Add(existing.GetValueOrDefault(request.ClientId) ?? create(request));
+        }
+
+        HasSignIns = SignIns.Count > 0;
+    }
 
     /// <summary>Regenerates the code when this account's Steam time enters a new period.</summary>
     public void RefreshIfRotated()

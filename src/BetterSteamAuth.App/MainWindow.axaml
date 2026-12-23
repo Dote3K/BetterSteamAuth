@@ -31,6 +31,7 @@
     <DataTemplate DataType="vm:RemoveAuthenticatorViewModel"><views:RemoveAuthenticatorView /></DataTemplate>
     <DataTemplate DataType="vm:AccountDetailsViewModel"><views:AccountDetailsView /></DataTemplate>
     <DataTemplate DataType="vm:AutomationViewModel"><views:AutomationView /></DataTemplate>
+    <DataTemplate DataType="vm:SignInReviewViewModel"><views:SignInReviewView /></DataTemplate>
     <DataTemplate DataType="vm:HistoryViewModel"><views:HistoryView /></DataTemplate>
   </Window.DataTemplates>
   <DockPanel>
