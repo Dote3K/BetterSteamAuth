@@ -15,6 +15,15 @@ public partial class MainWindow : Window, IPlatformServices
     private static readonly FilePickerFileType MaFileType = new("maFile") { Patterns = ["*.maFile"] };
     private static readonly FilePickerFileType BackupFileType = new("BetterSteamAuth backup") { Patterns = ["*" + Storage.VaultBackup.Extension] };
 
+    private static readonly TimeSpan SecretClipboardTime = TimeSpan.FromSeconds(30);
+
+    // Windows reads these next to the text: skip clipboard managers, the clipboard history, and sync to other devices.
+    private static readonly DataFormat<byte[]> ExcludeFromMonitors = DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing");
+    private static readonly DataFormat<byte[]> IncludeInHistory = DataFormat.CreateBytesPlatformFormat("CanIncludeInClipboardHistory");
+    private static readonly DataFormat<byte[]> UploadToCloud = DataFormat.CreateBytesPlatformFormat("CanUploadToCloudClipboard");
+
+    private int _secretCopies;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -65,48 +74,85 @@ public partial class MainWindow : Window, IPlatformServices
         }
     }
 
-    /// <summary>Another app can hold the Windows clipboard for a moment, so a failed copy is tried a few more times.</summary>
-    public async Task CopyTextAsync(string text)
+    /// <summary>Another app can hold the Windows clipboard for a moment, so a failed call is tried a few more times.</summary>
+    private async Task<T?> UseClipboardAsync<T>(Func<IClipboard, Task<T>> use)
     {
         if (Clipboard is not { } clipboard)
+        {
+            return default;
+        }
+
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await use(clipboard);
+            }
+            catch (System.Runtime.InteropServices.COMException) when (attempt < 5)
+            {
+                await Task.Delay(50 * attempt);
+            }
+        }
+    }
+
+    public Task CopyTextAsync(string text) => UseClipboardAsync(async clipboard =>
+    {
+        await clipboard.SetTextAsync(text);
+        return true;
+    });
+
+    public async Task CopySecretAsync(string text)
+    {
+        await UseClipboardAsync(async clipboard =>
+        {
+            var item = DataTransferItem.CreateText(text);
+            if (OperatingSystem.IsWindows())
+            {
+                item.Set(ExcludeFromMonitors, [1]);
+                item.Set(IncludeInHistory, new byte[4]);
+                item.Set(UploadToCloud, new byte[4]);
+            }
+
+            var data = new DataTransfer();
+            data.Add(item);
+            await clipboard.SetDataAsync(data);
+            return true;
+        });
+        _ = ClearSecretLaterAsync(text, ++_secretCopies);
+    }
+
+    /// <summary>Clears a copied password, unless something else (or a newer password) was copied since.</summary>
+    private async Task ClearSecretLaterAsync(string text, int copy)
+    {
+        await Task.Delay(SecretClipboardTime);
+        if (copy != _secretCopies)
         {
             return;
         }
 
-        for (int attempt = 1; ; attempt++)
+        try
         {
-            try
+            await UseClipboardAsync(async clipboard =>
             {
-                await clipboard.SetTextAsync(text);
-                return;
-            }
-            catch (System.Runtime.InteropServices.COMException) when (attempt < 5)
-            {
-                await Task.Delay(50 * attempt);
-            }
+                if (await clipboard.TryGetTextAsync() == text)
+                {
+                    await clipboard.ClearAsync();
+                }
+
+                return true;
+            });
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another app keeps the clipboard busy, so it has most likely replaced the text already.
         }
     }
 
-    public async Task<ImagePixels?> ReadClipboardImageAsync()
+    public Task<ImagePixels?> ReadClipboardImageAsync() => UseClipboardAsync(async clipboard =>
     {
-        if (Clipboard is not { } clipboard)
-        {
-            return null;
-        }
-
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                using var bitmap = await clipboard.TryGetBitmapAsync();
-                return bitmap is null ? null : ReadPixels(bitmap);
-            }
-            catch (System.Runtime.InteropServices.COMException) when (attempt < 5)
-            {
-                await Task.Delay(50 * attempt);
-            }
-        }
-    }
+        using var bitmap = await clipboard.TryGetBitmapAsync();
+        return bitmap is null ? null : ReadPixels(bitmap);
+    });
 
     private static ImagePixels ReadPixels(Bitmap bitmap)
     {

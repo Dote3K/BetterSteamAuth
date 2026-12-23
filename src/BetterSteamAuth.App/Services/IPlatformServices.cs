@@ -8,6 +8,9 @@ public interface IPlatformServices
 {
     Task CopyTextAsync(string text);
 
+    /// <summary>Copies a password: kept out of the clipboard history, and cleared after 30 seconds if it's still there.</summary>
+    Task CopySecretAsync(string text);
+
     /// <summary>The image on the clipboard, or null when there is none.</summary>
     Task<ImagePixels?> ReadClipboardImageAsync();
 
