@@ -96,7 +96,7 @@ internal sealed class SniRetryHandler(NetworkPolicy policy) : DelegatingHandler
         {
             return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException ex) when (IsSetupFailure(ex)
+        catch (HttpRequestException ex) when (IsSetupFailure(ex, request.RequestUri)
                                               && request.RequestUri is { } uri
                                               && policy.MarkForSplit(uri.Host))
         {
@@ -104,7 +104,12 @@ internal sealed class SniRetryHandler(NetworkPolicy policy) : DelegatingHandler
         }
     }
 
-    private static bool IsSetupFailure(HttpRequestException ex)
+    /// <summary>
+    /// A reset is taken for blocking too, except when answering a confirmation: Steam may have received that one,
+    /// and it must not be sent twice.
+    /// </summary>
+    private static bool IsSetupFailure(HttpRequestException ex, Uri? uri)
         => ex.HttpRequestError is HttpRequestError.SecureConnectionError or HttpRequestError.ConnectionError
-           || ex.InnerException is IOException or SocketException;
+           || (ex.InnerException is IOException or SocketException
+               && uri?.AbsolutePath.EndsWith("ajaxop", StringComparison.Ordinal) != true);
 }
