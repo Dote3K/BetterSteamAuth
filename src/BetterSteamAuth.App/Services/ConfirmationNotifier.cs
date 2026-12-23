@@ -7,7 +7,7 @@ namespace BetterSteamAuth.App.Services;
 
 /// <summary>
 /// Turns the monitor's events into Windows notifications: new confirmations, and what automation accepted or
-/// couldn't. Only with notifications on in Settings and on the account. Clicking one opens the account.
+/// couldn't, or that it has stopped. Only with notifications on in Settings and on the account. Clicking one opens the account.
 /// </summary>
 public sealed class ConfirmationNotifier
 {
@@ -17,6 +17,8 @@ public sealed class ConfirmationNotifier
     private static readonly CompositeFormat AutoMany = CompositeFormat.Parse(Strings.NotifyAutoManyFormat);
     private static readonly CompositeFormat FailedOne = CompositeFormat.Parse(Strings.NotifyAutoFailedOneFormat);
     private static readonly CompositeFormat FailedMany = CompositeFormat.Parse(Strings.NotifyAutoFailedManyFormat);
+
+    private static readonly CompositeFormat Stopped = CompositeFormat.Parse(Strings.NotifyAutoStoppedFormat);
 
     private readonly ConfirmationMonitor _monitor;
     private readonly Func<bool> _enabled;
@@ -30,15 +32,16 @@ public sealed class ConfirmationNotifier
         _enabled = enabled;
         _tray = tray;
         _open = open;
-        monitor.NewConfirmations += (_, e) => Show(e, NewText(e.Confirmations));
-        monitor.AutoAccepted += (_, e) => Show(e, AutoText(e));
+        monitor.NewConfirmations += (_, e) => Show(e.SteamId, e.AccountName, NewText(e.Confirmations));
+        monitor.AutoAccepted += (_, e) => Show(e.SteamId, e.AccountName, AutoText(e));
+        monitor.AutoAcceptStopped += (_, e) => Show(e.SteamId, e.AccountName, string.Format(CultureInfo.CurrentCulture, Stopped, e.Reason));
     }
 
-    private void Show(ConfirmationEvent e, string text)
+    private void Show(ulong steamId, string accountName, string text)
     {
-        if (_enabled() && _monitor.AutomationFor(e.SteamId).Notify && _tray() is { } tray)
+        if (_enabled() && _monitor.AutomationFor(steamId).Notify && _tray() is { } tray)
         {
-            tray.Notify(e.AccountName, text, () => _open(e.SteamId));
+            tray.Notify(accountName, text, () => _open(steamId));
         }
     }
 

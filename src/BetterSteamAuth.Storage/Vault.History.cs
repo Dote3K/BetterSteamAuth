@@ -6,11 +6,21 @@ using Dapper;
 
 namespace BetterSteamAuth.Storage;
 
+/// <summary>How an accept or reject ended. The numbers are stored.</summary>
+public enum HistoryOutcome
+{
+    Failed = 0,
+    Done = 1,
+
+    /// <summary>It was sent, but Steam's answer never arrived.</summary>
+    NoAnswer = 2,
+}
+
 /// <summary>One accept or reject, as shown in an account's history.</summary>
 /// <param name="Summary">Steam's headline at the time; null when it can't be read.</param>
 /// <param name="Details">Steam's summary lines at the time, one per line; null for entries from before 1.3.1.</param>
 public sealed record HistoryEntry(
-    long Id, ulong SteamId, int Type, string? Summary, bool Accepted, bool Automatic, bool Ok, DateTimeOffset At,
+    long Id, ulong SteamId, int Type, string? Summary, bool Accepted, bool Automatic, HistoryOutcome Outcome, DateTimeOffset At,
     string? Details = null);
 
 /// <summary>
@@ -21,7 +31,7 @@ public sealed partial class Vault
 {
     /// <summary>Records an accepted or rejected confirmation, with Steam's headline and summary lines.</summary>
     public void LogConfirmation(
-        ulong steamId, ulong confirmationId, int type, string? summary, bool accepted, bool automatic, bool ok, string? details = null)
+        ulong steamId, ulong confirmationId, int type, string? summary, bool accepted, bool automatic, HistoryOutcome outcome, string? details = null)
     {
         var (plain, secret, nonce) = SealSummary(steamId, summary);
         var (detailsPlain, detailsSecret, detailsNonce) = Seal(steamId, details, DetailsAad);
@@ -44,7 +54,7 @@ public sealed partial class Vault
                 detailsNonce,
                 action = accepted ? "accept" : "deny",
                 source = automatic ? "auto" : "manual",
-                ok = ok ? 1 : 0,
+                ok = (int)outcome,
                 at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             });
     }
@@ -62,7 +72,7 @@ public sealed partial class Vault
                 new { id = (long)steamId, afterId = after?.Id, afterAt = after?.At.ToUnixTimeSeconds(), limit })
             .Select(r => new HistoryEntry(
                 r.Id, (ulong)r.SteamId, (int)r.Type, r.Summary ?? OpenSummary((ulong)r.SteamId, r.Secret, r.Nonce),
-                r.Action == "accept", r.Source == "auto", r.Ok != 0, DateTimeOffset.FromUnixTimeSeconds(r.At),
+                r.Action == "accept", r.Source == "auto", (HistoryOutcome)r.Ok, DateTimeOffset.FromUnixTimeSeconds(r.At),
                 r.Details ?? Open((ulong)r.SteamId, r.DetailsSecret, r.DetailsNonce, DetailsAad)))
             .ToList();
     }

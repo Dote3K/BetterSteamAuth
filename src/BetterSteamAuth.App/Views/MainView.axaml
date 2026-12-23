@@ -61,6 +61,16 @@
     <ProgressBar DockPanel.Dock="Top" Height="2" MinHeight="2" CornerRadius="0" IsVisible="{Binding HasAccounts}"
                  Minimum="0" Maximum="30" Value="{Binding SecondsRemaining}" />
 
+    <!-- No account can reach Steam · Refresh -->
+    <Border DockPanel.Dock="Top" Classes="divider-bottom bar" Padding="16,8" IsVisible="{Binding HasUnreachableText}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <PathIcon Width="14" Height="14" VerticalAlignment="Center" Classes="warning" Data="{StaticResource SemiIconAlertTriangle}" />
+        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UnreachableText}" />
+        <Button Grid.Column="2" Theme="{DynamicResource BorderlessButton}" Classes="Primary"
+                Content="{x:Static res:Strings.Refresh}" Command="{Binding RetryAllCommand}" />
+      </Grid>
+    </Border>
+
     <!-- Automatic backup failed · Details -->
     <Border DockPanel.Dock="Bottom" Classes="divider-top bar" Padding="16,8" IsVisible="{Binding AutoBackupFailed}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -150,7 +160,7 @@
                             IsVisible="{Binding AutoAccepts}" ToolTip.Tip="{Binding AutomationTip}" />
                 </StackPanel>
                 <PathIcon Grid.Column="1" Width="14" Height="14" Classes="warning" Data="{StaticResource SemiIconAlertCircle}"
-                          IsVisible="{Binding HasProblem}" ToolTip.Tip="{Binding Problem}" />
+                          IsVisible="{Binding ShowProblemHere}" ToolTip.Tip="{Binding Problem}" />
                 <Border Grid.Column="2" Classes="count-pill" VerticalAlignment="Center" IsVisible="{Binding HasPending}">
                   <TextBlock Classes="caption accent" HorizontalAlignment="Center" Text="{Binding PendingCount}" />
                 </Border>
@@ -214,7 +224,7 @@
                            Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SecondsLeftText}" />
 
                 <!-- Problem banner: only when something is wrong -->
-                <Border Classes="banner-warning" Margin="0,20,0,0" Padding="12,10" IsVisible="{Binding HasProblem}">
+                <Border Classes="banner-warning" Margin="0,20,0,0" Padding="12,10" IsVisible="{Binding ShowProblemHere}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <PathIcon Width="14" Height="14" Classes="warning" Data="{StaticResource SemiIconAlertCircle}" />
                     <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Problem}" />

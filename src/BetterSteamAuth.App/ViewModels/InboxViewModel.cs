@@ -272,7 +272,7 @@ public sealed partial class InboxViewModel : ObservableObject, IDisposable
 
     private void OnAccountChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AccountItemViewModel.Problem))
+        if (e.PropertyName is nameof(AccountItemViewModel.ShowProblemHere))
         {
             UpdateFailed();
         }
@@ -350,7 +350,7 @@ public sealed partial class InboxViewModel : ObservableObject, IDisposable
 
     private void UpdateFailed()
     {
-        var failed = _accounts.Where(a => a.HasProblem).Select(a => a.Name).ToList();
+        var failed = _accounts.Where(a => a.ShowProblemHere).Select(a => a.Name).ToList();
         FailedText = failed.Count > 0 ? string.Format(CultureInfo.CurrentCulture, FailedFormat, failed.Count) : null;
         FailedNames = failed.Count > 0 ? string.Join(", ", failed) : null;
     }

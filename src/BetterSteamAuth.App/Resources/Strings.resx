@@ -100,6 +100,11 @@
   <data name="SignInToLoadConfirmations" xml:space="preserve"><value>Sign in again to load confirmations</value></data>
   <data name="CantReachSteam" xml:space="preserve"><value>Couldn't reach Steam</value></data>
   <data name="NoConfirmationSecret" xml:space="preserve"><value>This maFile has no identity secret, so confirmations can't load</value></data>
+  <data name="CantLoadConfirmations" xml:space="preserve"><value>Couldn't load confirmations</value></data>
+  <data name="SteamLimiting" xml:space="preserve"><value>Steam is limiting requests</value></data>
+  <data name="ProblemNextTryFormat" xml:space="preserve"><value>{0}. Next try at {1}.</value></data>
+  <data name="NoAnswerFromSteam" xml:space="preserve"><value>No answer from Steam</value></data>
+  <data name="NoAnswerRefresh" xml:space="preserve"><value>No answer from Steam. Refresh to see if it went through.</value></data>
   <data name="ConfirmationFailed" xml:space="preserve"><value>Couldn't send. Try again.</value></data>
   <data name="Proxies" xml:space="preserve"><value>Proxies</value></data>
   <data name="CheckAll" xml:space="preserve"><value>Check all</value></data>
@@ -489,6 +494,7 @@
   <data name="NotifyAutoOneFormat" xml:space="preserve"><value>Accepted automatically: {0}</value></data>
   <data name="NotifyAutoManyFormat" xml:space="preserve"><value>Accepted {0} confirmations automatically</value></data>
   <data name="NotifyAutoFailedOneFormat" xml:space="preserve"><value>Couldn't accept automatically: {0}</value></data>
+  <data name="NotifyAutoStoppedFormat" xml:space="preserve"><value>Auto-accept paused. {0}.</value></data>
   <data name="NotifyAutoFailedManyFormat" xml:space="preserve"><value>Couldn't accept {0} confirmations automatically</value></data>
   <data name="Automation" xml:space="preserve"><value>Automation</value></data>
   <data name="AutomationTitleFormat" xml:space="preserve"><value>Automation · {0}</value></data>
@@ -524,6 +530,8 @@
   <data name="HistoryRejected" xml:space="preserve"><value>Rejected</value></data>
   <data name="HistoryFailed" xml:space="preserve"><value>Failed</value></data>
   <data name="HistoryAutoFormat" xml:space="preserve"><value>{0} automatically</value></data>
+  <data name="HistoryNoAnswerAcceptTip" xml:space="preserve"><value>Accepted, but the connection dropped before Steam answered. It most likely went through if it's no longer in the list.</value></data>
+  <data name="HistoryNoAnswerRejectTip" xml:space="preserve"><value>Rejected, but the connection dropped before Steam answered. It most likely went through if it's no longer in the list.</value></data>
   <data name="HistoryFailedTip" xml:space="preserve"><value>Steam didn't confirm this. It may still be waiting in the list.</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>

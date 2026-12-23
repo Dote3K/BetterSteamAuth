@@ -40,9 +40,9 @@ public sealed class VaultHistoryTests : IDisposable
         using (var vault = Vault.Create(_folder, "pw", FastKdf))
         {
             vault.Add(FakeMaFile());
-            vault.LogConfirmation(SteamId, 1, 2, "Trade with buyer_88", accepted: true, automatic: true, ok: true,
+            vault.LogConfirmation(SteamId, 1, 2, "Trade with buyer_88", accepted: true, automatic: true, HistoryOutcome.Done,
                 details: TradeLines);
-            vault.LogConfirmation(SteamId, 2, 3, "Sell AK-47", accepted: false, automatic: false, ok: false);
+            vault.LogConfirmation(SteamId, 2, 3, "Sell AK-47", accepted: false, automatic: false, HistoryOutcome.NoAnswer);
         }
 
         Assert.DoesNotContain("buyer_88", ReadRawSummaries());
@@ -54,10 +54,10 @@ public sealed class VaultHistoryTests : IDisposable
         reopened.Unlock("pw");
         var history = reopened.ListHistory(SteamId, 10);
         Assert.Equal(["Sell AK-47", "Trade with buyer_88"], history.Select(e => e.Summary));
-        Assert.True(history[1] is { Accepted: true, Automatic: true, Ok: true, Type: 2 });
+        Assert.True(history[1] is { Accepted: true, Automatic: true, Outcome: HistoryOutcome.Done, Type: 2 });
         Assert.Equal(TradeLines, history[1].Details);
         Assert.Null(history[0].Details);
-        Assert.True(history[0] is { Accepted: false, Automatic: false, Ok: false });
+        Assert.True(history[0] is { Accepted: false, Automatic: false, Outcome: HistoryOutcome.NoAnswer });
         Assert.Single(reopened.ListHistory(SteamId, 10, after: history[0]));
     }
 

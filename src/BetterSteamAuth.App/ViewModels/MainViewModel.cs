@@ -83,7 +83,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick());
         _timer.Start();
 
-        Inbox = new InboxViewModel(_all, RespondBatchAsync, RefreshAllAsync, () => IsInboxOpen = false, shell.ConfirmationPolicy);
+        Inbox = new InboxViewModel(_all, RespondAsync, RefreshAllAsync, () => IsInboxOpen = false, shell.ConfirmationPolicy);
 
         // The shell's monitor checks every account on its own schedule; this page shows the results.
         shell.Monitor.Checked += OnChecked;
@@ -160,7 +160,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value is { Selection: null })
         {
             value.Selection = new InboxViewModel(
-                [value], RespondBatchAsync, () => _shell.Monitor.CheckNowAsync(value.SteamId), () => { }, _shell.ConfirmationPolicy);
+                [value], RespondAsync, () => _shell.Monitor.CheckNowAsync(value.SteamId), () => { }, _shell.ConfirmationPolicy);
         }
 
         if (value is not null && !_selectingQuietly)
@@ -419,68 +419,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private Task RefreshAllAsync() => _shell.Monitor.CheckAllNowAsync();
 
-    /// <summary>Sends one account's part of a batch in a single request through its own connection.</summary>
-    private async Task RespondBatchAsync(AccountItemViewModel account, IReadOnlyList<ConfirmationItemViewModel> items, bool accept)
+    /// <summary>Sends one row, or one account's part of a batch in a single request.</summary>
+    private async Task RespondAsync(AccountItemViewModel account, IReadOnlyList<ConfirmationItemViewModel> items, bool accept)
     {
-        if (_shell.Vault is not { IsUnlocked: true } vault)
-        {
-            return;
-        }
-
-#if DEBUG
-        if (Environment.GetEnvironmentVariable("BSA_SAMPLE_CONFIRMATIONS") == "1")
-        {
-            await Task.Delay(500, CancellationToken.None).ConfigureAwait(true);
-            foreach (var item in items)
-            {
-                account.Remove(item);
-            }
-
-            _shell.Monitor.Forget(account.SteamId, [.. items.Select(i => i.Id)]);
-            return;
-        }
-#endif
-
-        bool ok = false;
-        try
-        {
-            var maFile = vault.Load(account.SteamId);
-            var connection = _shell.ConnectionFor(account.SteamId);
-            if (await WebSession.EnsureAsync(connection, maFile.Session).ConfigureAwait(true))
-            {
-                vault.Save(maFile);
-            }
-
-            ok = await Confirmations.RespondAsync(
-                connection, maFile.IdentitySecret!, maFile.DeviceId!, items.Select(i => i.Confirmation).ToList(), accept).ConfigureAwait(true);
-        }
-        catch (SessionExpiredException)
-        {
-            SetProblem(account, Strings.SignInToLoadConfirmations, needsLogin: true);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            // Reported on each row below.
-        }
-
-        if (ok)
-        {
-            _shell.Monitor.Forget(account.SteamId, [.. items.Select(i => i.Id)]);
-        }
-
-        foreach (var item in items)
-        {
-            vault.LogConfirmation(account.SteamId, item.Id, item.Confirmation.Type, item.Headline, accept, automatic: false, ok, string.Join('\n', item.Confirmation.Summary));
-            if (ok)
-            {
-                account.Remove(item);
-            }
-            else
-            {
-                item.LeaveBatch();
-                item.Error = Strings.ConfirmationFailed;
-            }
-        }
+        var report = await _shell.Sender.SendAsync(account.SteamId, [.. items.Select(i => i.Confirmation)], accept).ConfigureAwait(true);
+        account.ShowAnswers(items, report);
     }
 
     public void Dispose()
@@ -513,34 +456,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Shows an account's latest check: its confirmations, or why they couldn't be loaded.</summary>
     private void Apply(AccountItemViewModel account, Services.AccountCheck check)
     {
-        account.LastCheckedUtc = check.CheckedUtc;
-        if (check.Problem is not null)
+        account.ShowProblem(check);
+        UpdateAllUnreachable();
+        if (check.Problem is not null && check.Confirmations.Count == 0)
         {
-            SetProblem(account, check.Problem, check.ProblemNeedsLogin);
             return;
         }
-
-        account.Problem = null;
-#if DEBUG
-        if (SampleMode.IsOn)
-        {
-            // Sending is simulated in sample mode.
-            account.SetConfirmations(check.Confirmations, c => new ConfirmationItemViewModel(
-                c, account.Name, _shell.ConfirmationPolicy, async (item, _) =>
-                {
-                    await Task.Delay(500, CancellationToken.None).ConfigureAwait(true);
-                    account.Remove(item);
-                    _shell.Monitor.Forget(account.SteamId, [item.Id]);
-                })
-            { Open = i => OpenDetail(account, i), Picture = SampleConfirmations.Picture(c) });
-            return;
-        }
-#endif
 
         account.SetConfirmations(check.Confirmations, c => new ConfirmationItemViewModel(
-            c, account.Name, _shell.ConfirmationPolicy, (item, accept) => RespondAsync(account, item, accept))
-        { Open = i => OpenDetail(account, i) });
-        _ = LoadPicturesAsync(account, _shell.ConnectionFor(account.SteamId), _polling.Token);
+            c, account.Name, _shell.ConfirmationPolicy, (item, accept) => RespondAsync(account, [item], accept))
+        { Open = i => OpenDetail(account, i), Picture = SampleMode.IsOn ? SamplePicture(c) : null });
+        if (!SampleMode.IsOn && check.Problem is null)
+        {
+            _ = LoadPicturesAsync(account, _shell.ConnectionFor(account.SteamId), _polling.Token);
+        }
     }
 
     /// <summary>Avatars and item images for new rows, one at a time through the account's connection.</summary>
@@ -560,52 +489,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task RespondAsync(AccountItemViewModel account, ConfirmationItemViewModel item, bool accept)
+    private static Avalonia.Media.Imaging.Bitmap? SamplePicture(MobileConfirmation confirmation)
+#if DEBUG
+        => SampleConfirmations.Picture(confirmation);
+#else
+        => null;
+#endif
+
+    /// <summary>
+    /// "Couldn't reach Steam. Next try at 14:32." once for the whole window when no account can, instead of a warning on
+    /// every one of them.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnreachableText))]
+    public partial string? UnreachableText { get; private set; }
+
+    public bool HasUnreachableText => UnreachableText is not null;
+
+    private void UpdateAllUnreachable()
     {
-        if (_shell.Vault is not { IsUnlocked: true } vault)
-        {
-            return;
-        }
+        var checkedOnes = _all.Where(a => !a.IsLinkPending).ToList();
+        bool all = checkedOnes.Count > 1 && checkedOnes.TrueForAll(a => a.ProblemKind == FailureKind.Unreachable);
 
-        bool ok = false;
-        try
+        // A dead proxy is only the reason to give when it's everyone's.
+        UnreachableText = !all ? null
+            : (checkedOnes.Find(a => a.Problem?.StartsWith(Strings.CantReachSteam, StringComparison.Ordinal) == true) ?? checkedOnes[0]).Problem;
+        foreach (var account in _all)
         {
-            var maFile = vault.Load(account.SteamId);
-            var connection = _shell.ConnectionFor(account.SteamId);
-            if (await WebSession.EnsureAsync(connection, maFile.Session).ConfigureAwait(true))
-            {
-                vault.Save(maFile);
-            }
-
-            ok = await Confirmations.RespondAsync(
-                connection, maFile.IdentitySecret!, maFile.DeviceId!, [item.Confirmation], accept).ConfigureAwait(true);
-        }
-        catch (SessionExpiredException)
-        {
-            SetProblem(account, Strings.SignInToLoadConfirmations, needsLogin: true);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            // Reported on the row below.
-        }
-
-        vault.LogConfirmation(account.SteamId, item.Id, item.Confirmation.Type, item.Headline, accept, automatic: false, ok, string.Join('\n', item.Confirmation.Summary));
-        if (ok)
-        {
-            account.Remove(item);
-            _shell.Monitor.Forget(account.SteamId, [item.Id]);
-        }
-        else
-        {
-            item.Error = Strings.ConfirmationFailed;
+            account.ProblemShownAbove = all;
         }
     }
 
-    private static void SetProblem(AccountItemViewModel account, string problem, bool needsLogin)
-    {
-        account.Problem = problem;
-        account.ProblemNeedsLogin = needsLogin;
-    }
+    [RelayCommand]
+    private Task RetryAllAsync() => RefreshAllAsync();
 
     private void Tick()
     {

@@ -37,11 +37,17 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         DataFolder = dataFolder;
         Platform = platform;
-        _idleTimer.Tick += (_, _) => LockIfIdle();
+        _idleTimer.Tick += (_, _) =>
+        {
+            LockIfIdle();
+            NoticeWakingUp();
+        };
         _idleTimer.Start();
         AutoBackup = new AutoBackup(() => Vault);
         Monitor = new ConfirmationMonitor(this);
+        Sender = new ConfirmationSender(this);
         SignIns = new SignInRequests(this);
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkChanged;
         _ = new ConfirmationNotifier(Monitor, () => NotifyEnabled, () => Tray, OpenAccountFromNotification);
         Updater = new Updater(() => Vault);
         _autoBackupTimer.Tick += (_, _) =>
@@ -113,6 +119,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Checks every account for confirmations while unlocked, whichever page is open.</summary>
     public ConfirmationMonitor Monitor { get; }
+
+    public ConfirmationSender Sender { get; }
+
+    /// <summary>Which routes to Steam are being limited. Kept while locked: locking doesn't change Steam's mind.</summary>
+    public RouteLimits RouteLimits { get; } = new();
 
     public SignInRequests SignIns { get; }
 
@@ -358,6 +369,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseConnections();
         _network.Dispose();
         _network = new NetworkPolicy(options);
+        Monitor.RetryUnreachable();
     }
 
     /// <summary>
@@ -368,7 +380,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (!_connections.TryGetValue(steamId, out var entry))
         {
             var proxy = Vault?.GetAccountProxyId(steamId) is { } proxyId ? Vault.GetProxySettings(proxyId) : null;
-            var connection = new AccountConnection(steamId, proxy, _network);
+            var connection = new AccountConnection(steamId, proxy, _network, RouteLimits);
             var stop = CancellationTokenSource.CreateLinkedTokenSource(_background.Token);
             entry = (connection, stop);
             _connections[steamId] = entry;
@@ -391,6 +403,25 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             entry.Stop.Dispose();
             entry.Connection.Dispose();
         }
+
+        Monitor.Retry(steamId);
+    }
+
+    private static readonly TimeSpan ProxyCheckStale = TimeSpan.FromMinutes(1);
+    private readonly Dictionary<long, (DateTime At, Task Check)> _proxyChecks = [];
+
+    /// <summary>
+    /// Checks a proxy that an account just failed through, unless that happened within the last minute. Accounts that
+    /// share it share the check.
+    /// </summary>
+    public Task CheckProxyIfStaleAsync(long proxyId, CancellationToken cancellationToken)
+    {
+        if (!_proxyChecks.TryGetValue(proxyId, out var last) || (last.Check.IsCompleted && DateTime.UtcNow - last.At > ProxyCheckStale))
+        {
+            _proxyChecks[proxyId] = last = (DateTime.UtcNow, CheckProxiesAsync([proxyId], cancellationToken));
+        }
+
+        return last.Check;
     }
 
     /// <summary>Checks every proxy and records the results.</summary>
@@ -415,6 +446,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 vault.RecordProxyHealth(p.Id, result.Ok, result.LatencyMs, result.Error);
             });
         await Task.WhenAll(checks).ConfigureAwait(true);
+        Monitor.ProxiesChecked();
         ProxyHealthChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -651,6 +683,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         Updater.Dispose();
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _idleTimer.Stop();
         _autoBackupTimer.Stop();
         (CurrentPage as IDisposable)?.Dispose();
@@ -683,6 +716,36 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
         }
+    }
+
+    private static readonly TimeSpan NetworkSettles = TimeSpan.FromSeconds(3);
+    private DateTime _lastIdleTick = DateTime.UtcNow;
+    private bool _networkSettling;
+
+    /// <summary>The network changed (raised on another thread, often several times in a row): try unreachable accounts again.</summary>
+    private void OnNetworkChanged(object? sender, EventArgs e) => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+    {
+        if (_networkSettling)
+        {
+            return;
+        }
+
+        _networkSettling = true;
+        await Task.Delay(NetworkSettles).ConfigureAwait(true);
+        _networkSettling = false;
+        Monitor.RetryUnreachable();
+    });
+
+    /// <summary>A gap between ticks means the computer slept.</summary>
+    private void NoticeWakingUp()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastIdleTick > 4 * _idleTimer.Interval)
+        {
+            Monitor.WokeUp();
+        }
+
+        _lastIdleTick = now;
     }
 
     private void LockIfIdle()

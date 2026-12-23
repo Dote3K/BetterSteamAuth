@@ -104,6 +104,7 @@ public sealed partial class LoginViewModel : ObservableObject
             }
 
             Password = "";
+            _shell.Monitor.Retry(_steamId);
             _done();
         }
         catch (LoginFailedException ex)

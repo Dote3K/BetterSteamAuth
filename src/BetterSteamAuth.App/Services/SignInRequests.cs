@@ -1,6 +1,7 @@
 using BetterSteamAuth.App.ViewModels;
 using BetterSteamAuth.Core.Accounts;
 using BetterSteamAuth.Steam;
+using BetterSteamAuth.Storage;
 
 namespace BetterSteamAuth.App.Services;
 
@@ -86,7 +87,8 @@ public sealed class SignInRequests(ShellViewModel shell)
             if (!gone && shell.Vault is { IsUnlocked: true } vault)
             {
                 vault.LogConfirmation(
-                    steamId, request.ClientId, HistoryItemViewModel.SignInType, SignInText.Device(request), approve, automatic: false, ok, SignInText.Place(request));
+                    steamId, request.ClientId, HistoryItemViewModel.SignInType, SignInText.Device(request), approve, automatic: false,
+                    ok ? HistoryOutcome.Done : HistoryOutcome.Failed, SignInText.Place(request));
             }
         }
     }

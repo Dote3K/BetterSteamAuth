@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BetterSteamAuth.App.Resources;
 using BetterSteamAuth.Core.Guard;
 using BetterSteamAuth.Steam;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,9 +33,6 @@ public sealed partial class AccountItemViewModel(ulong steamId, string name, byt
     [ObservableProperty]
     public partial InboxViewModel? Selection { get; set; }
 
-    /// <summary>When confirmations were last requested for this account.</summary>
-    public DateTime LastCheckedUtc { get; set; } = DateTime.MinValue;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPending), nameof(ShowNothingToConfirm))]
     public partial int PendingCount { get; private set; }
@@ -43,15 +41,59 @@ public sealed partial class AccountItemViewModel(ulong steamId, string name, byt
 
     /// <summary>Why confirmations can't load (shown as a banner and a warning icon), or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(ShowNothingToConfirm))]
-    public partial string? Problem { get; set; }
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(ShowNothingToConfirm), nameof(ShowProblemHere))]
+    public partial string? Problem { get; private set; }
 
     public bool HasProblem => Problem is not null;
+
+    public FailureKind? ProblemKind { get; private set; }
+
+    /// <summary>The window says once that no account can reach Steam.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowProblemHere))]
+    public partial bool ProblemShownAbove { get; set; }
+
+    public bool ShowProblemHere => HasProblem && !ProblemShownAbove;
+
+    public void ShowProblem(Services.AccountCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ProblemKind = check.Kind;
+        ProblemNeedsLogin = check.ProblemNeedsLogin;
+        Problem = check.Problem;
+    }
+
+    /// <summary>What became of rows that were sent: answered ones leave, the others say why they're still here.</summary>
+    public void ShowAnswers(IReadOnlyList<ConfirmationItemViewModel> items, AnswerReport report)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(report);
+        if (report.SignedOut)
+        {
+            ProblemKind = FailureKind.SignedOut;
+            ProblemNeedsLogin = true;
+            Problem = Strings.SignInToLoadConfirmations;
+        }
+
+        foreach (var item in items)
+        {
+            var result = report.Results[item.Id];
+            if (Services.ConfirmationSender.IsGone(result))
+            {
+                Remove(item);
+            }
+            else
+            {
+                item.LeaveBatch();
+                item.Error = result == AnswerResult.Lost ? Strings.NoAnswerRefresh : Strings.ConfirmationFailed;
+            }
+        }
+    }
 
     /// <summary>Whether the problem is fixed by signing in again.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRefreshProblem))]
-    public partial bool ProblemNeedsLogin { get; set; }
+    public partial bool ProblemNeedsLogin { get; private set; }
 
     /// <summary>Linked in this app but not activated yet.</summary>
     [ObservableProperty]

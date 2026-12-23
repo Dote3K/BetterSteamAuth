@@ -66,21 +66,31 @@ public sealed class HistoryItemViewModel(HistoryEntry entry, bool withDay = true
         }
     }
 
-    public bool Failed => !entry.Ok;
+    public bool Failed => entry.Outcome == HistoryOutcome.Failed;
 
-    /// <summary>"Accepted", "Rejected automatically", or "Failed".</summary>
+    /// <summary>"Accepted", "Rejected automatically", "Failed", or "No answer from Steam".</summary>
     public string Status
     {
         get
         {
-            string status = !entry.Ok ? Strings.HistoryFailed
+            if (entry.Outcome == HistoryOutcome.NoAnswer)
+            {
+                return Strings.NoAnswerFromSteam;
+            }
+
+            string status = Failed ? Strings.HistoryFailed
                 : IsSignIn ? (entry.Accepted ? Strings.HistoryApproved : Strings.HistoryDenied)
                 : entry.Accepted ? Strings.HistoryAccepted : Strings.HistoryRejected;
             return entry.Automatic ? string.Format(CultureInfo.CurrentCulture, AutoFormat, status) : status;
         }
     }
 
-    public string? StatusTip => Failed ? Strings.HistoryFailedTip : null;
+    public string? StatusTip => entry.Outcome switch
+    {
+        HistoryOutcome.Failed => Strings.HistoryFailedTip,
+        HistoryOutcome.NoAnswer => entry.Accepted ? Strings.HistoryNoAnswerAcceptTip : Strings.HistoryNoAnswerRejectTip,
+        _ => null,
+    };
 
     /// <summary>The time, and outside the page grouped by day, "Yesterday 09:12" or the date before it.</summary>
     public string When
