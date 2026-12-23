@@ -370,13 +370,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void QrSignIn(AccountItemViewModel? account)
-    {
-        if ((account ?? SelectedAccount) is { } target)
-        {
-            _shell.ShowQrSignIn(target.SteamId, target.Name, notice => _shell.ShowMain(target.SteamId, notice));
-        }
-    }
+    private Task QrSignInAsync(AccountItemViewModel? account)
+        => (account ?? SelectedAccount) is { } target
+            ? _shell.ShowQrSignInAsync(target.SteamId, target.Name, notice => _shell.ShowMain(target.SteamId, notice))
+            : Task.CompletedTask;
 
     [RelayCommand]
     private void FinishLink(AccountItemViewModel? account)

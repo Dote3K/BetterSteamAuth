@@ -7,6 +7,7 @@ using BetterSteamAuth.Storage;
 using BetterSteamAuth.App.Resources;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Ursa.Controls;
 
 namespace BetterSteamAuth.App.ViewModels;
 
@@ -279,6 +280,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan AutoSignInInterval = TimeSpan.FromMinutes(15);
     private readonly Dictionary<ulong, DateTime> _lastAutoSignIn = [];
     private readonly HashSet<ulong> _signingIn = [];
+    private QrSignInViewModel? _dialog;
 
     /// <summary>The app is signing this account in by itself right now.</summary>
     public bool IsSigningIn(ulong steamId) => _signingIn.Contains(steamId);
@@ -455,8 +457,17 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         => SwitchTo(new SignInReviewViewModel(this, steamId, accountName, request, fromQrCode, back, done));
 
     /// <summary>Sign another device in with its QR code; <paramref name="leave"/> gets a line about the answer, or null.</summary>
-    public void ShowQrSignIn(ulong steamId, string accountName, Action<string?> leave)
-        => SwitchTo(new QrSignInViewModel(this, steamId, accountName, leave));
+    public async Task ShowQrSignInAsync(ulong steamId, string accountName, Action<string?> leave)
+    {
+        using var dialog = new QrSignInViewModel(this, steamId, accountName, leave);
+        _dialog = dialog;
+        await OverlayDialog.ShowCustomAsync<Views.QrSignInView, QrSignInViewModel, object>(
+            dialog, options: new OverlayDialogOptions { CanLightDismiss = true, CanDragMove = false, IsCloseButtonVisible = true }).ConfigureAwait(true);
+        if (_dialog == dialog)
+        {
+            _dialog = null;
+        }
+    }
 
     public void ShowAutomation(ulong steamId, string accountName) => SwitchTo(new AutomationViewModel(this, steamId, accountName));
 
@@ -765,6 +776,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void SwitchTo(ObservableObject page)
     {
+        // A dialog belongs to the page under it, also when the app locks.
+        _dialog?.Close();
         (CurrentPage as IDisposable)?.Dispose();
         CurrentPage = page;
     }

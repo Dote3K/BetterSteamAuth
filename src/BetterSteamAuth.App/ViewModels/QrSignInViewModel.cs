@@ -1,47 +1,36 @@
-using System.Globalization;
-using System.Text;
 using BetterSteamAuth.App.Resources;
 using BetterSteamAuth.App.Services;
 using BetterSteamAuth.Steam;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Irihi.Avalonia.Shared.Contracts;
 
 namespace BetterSteamAuth.App.ViewModels;
 
 /// <summary>
-/// Signs another device in to one account with the QR code it shows. The code comes only from an image the user pastes;
+/// A small dialog that signs another device in to one account with the QR code it shows. The code comes only from an image the user pastes;
 /// the app never looks at the screen, and the image is dropped once it is read.
 /// </summary>
-public sealed partial class QrSignInViewModel(ShellViewModel shell, ulong steamId, string accountName, Action<string?> leave) : ObservableObject, IDisposable
+public sealed partial class QrSignInViewModel(ShellViewModel shell, ulong steamId, string accountName, Action<string?> leave)
+    : ObservableObject, IDialogContext, IDisposable
 {
-    private static readonly CompositeFormat TitleFormat = CompositeFormat.Parse(Strings.QrSignInTitleFormat);
-
     private readonly CancellationTokenSource _cts = new();
 
-    public string Title { get; } = string.Format(CultureInfo.CurrentCulture, TitleFormat, accountName);
+    public string AccountName { get; } = accountName;
 
-    [ObservableProperty]
-    public partial bool IsReading { get; private set; }
+    public event EventHandler<object?>? RequestClose;
 
     [ObservableProperty]
     public partial string? Error { get; private set; }
 
     [RelayCommand]
-    private void Back() => leave(null);
+    public void Close() => RequestClose?.Invoke(this, null);
 
     [RelayCommand]
     private async Task PasteAsync()
     {
-        IsReading = true;
         Error = null;
-        try
-        {
-            Error = await ReadAsync().ConfigureAwait(true);
-        }
-        finally
-        {
-            IsReading = false;
-        }
+        Error = await ReadAsync().ConfigureAwait(true);
     }
 
     public void Dispose()
@@ -50,7 +39,7 @@ public sealed partial class QrSignInViewModel(ShellViewModel shell, ulong steamI
         _cts.Dispose();
     }
 
-    /// <summary>Opens the review page, or returns why it can't.</summary>
+    /// <summary>Opens the review page (which closes this dialog), or returns why it can't.</summary>
     private async Task<string?> ReadAsync()
     {
         var token = _cts.Token;
@@ -71,8 +60,8 @@ public sealed partial class QrSignInViewModel(ShellViewModel shell, ulong steamI
             if (!token.IsCancellationRequested)
             {
                 shell.ShowSignInReview(
-                    steamId, accountName, request, fromQrCode: true,
-                    back: () => shell.ShowQrSignIn(steamId, accountName, leave),
+                    steamId, AccountName, request, fromQrCode: true,
+                    back: () => leave(null),
                     done: leave);
             }
 

@@ -1,4 +1,4 @@
-<!-- Sign another device in with the QR code it shows, from a pasted screenshot. -->
+<!-- Dialog: sign another device in with a pasted screenshot of its QR code. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:BetterSteamAuth.App.ViewModels"
@@ -6,27 +6,20 @@
              x:Class="BetterSteamAuth.App.Views.QrSignInView"
              x:DataType="vm:QrSignInViewModel">
   <UserControl.KeyBindings>
-    <KeyBinding Gesture="Escape" Command="{Binding BackCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
     <KeyBinding Gesture="Ctrl+V" Command="{Binding PasteCommand}" />
   </UserControl.KeyBindings>
 
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="divider-bottom" Padding="16,8">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Theme="{DynamicResource BorderlessButton}" Padding="8" Command="{Binding BackCommand}"
-                AutomationProperties.Name="{x:Static res:Strings.Back}" ToolTip.Tip="{x:Static res:Strings.Back}">
-          <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconArrowLeft}" />
-        </Button>
-        <TextBlock Classes="secondary" VerticalAlignment="Center" Text="{Binding Title}" />
-      </StackPanel>
-    </Border>
-
-    <StackPanel MaxWidth="460" Margin="28,32" Spacing="16">
-      <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.QrBody}" />
-      <TextBlock Classes="danger" TextWrapping="Wrap" Text="{Binding Error}"
+  <StackPanel Width="280" Margin="24,22,24,24" Spacing="4">
+    <TextBlock Classes="title" Margin="0,0,28,0" Text="{x:Static res:Strings.QrSignInTitle}" />
+    <TextBlock Classes="caption hint" TextTrimming="CharacterEllipsis" Text="{Binding AccountName}" />
+    <!-- One line: what to do, or what went wrong. -->
+    <Panel Margin="0,14,0,14">
+      <TextBlock Text="{x:Static res:Strings.QrBody}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNull}}" />
+      <TextBlock Classes="danger" Text="{Binding Error}" TextWrapping="Wrap"
                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <Button Name="PasteButton" HorizontalAlignment="Left" Theme="{DynamicResource SolidButton}" Classes="Primary"
-              Content="{x:Static res:Strings.PasteImage}" Command="{Binding PasteCommand}" ToolTip.Tip="Ctrl+V" />
-    </StackPanel>
-  </DockPanel>
+    </Panel>
+    <Button Name="PasteButton" HorizontalAlignment="Stretch" Theme="{DynamicResource SolidButton}" Classes="Primary"
+            Content="{x:Static res:Strings.PasteImage}" Command="{Binding PasteCommand}" ToolTip.Tip="Ctrl+V" />
+  </StackPanel>
 </UserControl>

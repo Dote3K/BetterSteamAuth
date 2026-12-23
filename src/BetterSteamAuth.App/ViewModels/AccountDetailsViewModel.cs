@@ -230,7 +230,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
     private void Relogin() => _shell.ShowLogin(_steamId, Name, () => _shell.ShowAccountDetails(_steamId));
 
     [RelayCommand]
-    private void QrSignIn() => _shell.ShowQrSignIn(_steamId, Name, notice => _shell.ShowAccountDetails(_steamId, notice));
+    private Task QrSignInAsync() => _shell.ShowQrSignInAsync(_steamId, Name, notice => _shell.ShowAccountDetails(_steamId, notice));
 
     [RelayCommand]
     private void ChangeProxy() => _shell.ShowChangeProxy(_steamId, Name, () => _shell.ShowAccountDetails(_steamId));
