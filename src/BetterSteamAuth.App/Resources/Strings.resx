@@ -593,7 +593,7 @@
   <data name="QrSignIn" xml:space="preserve"><value>QR sign-in</value></data>
   <data name="QrSignInBody" xml:space="preserve"><value>Sign another device in to this account</value></data>
   <data name="PasteCode" xml:space="preserve"><value>Paste code</value></data>
-  <data name="QrBody" xml:space="preserve"><value>Take a screenshot of the code on Steam's sign-in page (Win + Shift + S), then paste it here.</value></data>
+  <data name="QrBody" xml:space="preserve"><value>Take a screenshot of the code on Steam's sign-in page (Win + Shift + S), then paste it here.</value></data>
   <data name="PasteImage" xml:space="preserve"><value>Paste image</value></data>
   <data name="QrNoImage" xml:space="preserve"><value>There's no image on the clipboard. Take a screenshot of the code first.</value></data>
   <data name="QrNotFound" xml:space="preserve"><value>No Steam QR code in this image. Make sure the whole code is in the screenshot.</value></data>
