@@ -247,7 +247,9 @@
   <data name="LinkAlreadyActive" xml:space="preserve"><value>Activation had already gone through.</value></data>
   <data name="LinkingNotFinished" xml:space="preserve"><value>Linking not finished</value></data>
   <data name="LinkNewAuthenticatorBody" xml:space="preserve"><value>Set up Steam Guard on an account</value></data>
-  <data name="LinkNewAuthenticatorMenu" xml:space="preserve"><value>Link new authenticator</value></data>
+  <data name="AddAccount" xml:space="preserve"><value>Add account</value></data>
+  <data name="AddAccountMenu" xml:space="preserve"><value>Add account…</value></data>
+  <data name="MoveFromPhoneBody" xml:space="preserve"><value>Steam Guard is on your phone; use this app instead</value></data>
   <data name="RefreshSetting" xml:space="preserve"><value>Check for new confirmations</value></data>
   <data name="RefreshSettingBody" xml:space="preserve"><value>How often each account checks while confirmations are on screen.</value></data>
   <data name="Every30Seconds" xml:space="preserve"><value>Every 30 seconds</value></data>

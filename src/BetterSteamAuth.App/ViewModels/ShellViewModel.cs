@@ -457,11 +457,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void ShowUnlock() => SwitchTo(new UnlockViewModel(this));
 
     /// <summary>Opens the link wizard: a new link, or resuming an unfinished one.</summary>
-    public void ShowLink(ulong? resumeSteamId = null, string? accountName = null)
-        => SwitchTo(new LinkViewModel(this, resumeSteamId) { AccountName = accountName ?? "" });
+    /// <param name="back">Where cancelling before anything is saved returns; the main window by default.</param>
+    public void ShowLink(ulong? resumeSteamId = null, string? accountName = null, Action? back = null)
+        => SwitchTo(new LinkViewModel(this, resumeSteamId, back: back) { AccountName = accountName ?? "" });
 
     /// <summary>Opens the link wizard in move mode: moves an existing authenticator here.</summary>
-    public void ShowMoveFromPhone() => SwitchTo(new LinkViewModel(this, resumeSteamId: null, move: true));
+    public void ShowMoveFromPhone(Action? back = null) => SwitchTo(new LinkViewModel(this, resumeSteamId: null, move: true, back));
 
     public void ShowSettings() => SwitchTo(new SettingsViewModel(this));
 
@@ -576,7 +577,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void ShowLogin(ulong steamId, string accountName, Action? done = null)
         => SwitchTo(new LoginViewModel(this, steamId, accountName, done ?? ShowMain));
 
-    public void ShowImport(ImportSource source) => SwitchTo(new ImportViewModel(this, source, onDone: ShowMain));
+    public void ShowAddAccount() => SwitchTo(new AddAccountViewModel(this));
+
+    public void ShowImport(ImportSource source, Action? back = null)
+        => SwitchTo(new ImportViewModel(this, source, onDone: ShowMain, onCancel: back ?? ShowMain));
 
     public void LockApp()
     {

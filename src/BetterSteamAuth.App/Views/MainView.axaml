@@ -43,10 +43,7 @@
               <MenuItem Header="{Binding DownloadingText}" IsEnabled="False" IsVisible="{Binding IsDownloadingUpdate}" />
               <Separator IsVisible="{Binding HasUpdateReady}" />
               <Separator IsVisible="{Binding IsDownloadingUpdate}" />
-              <MenuItem Header="{x:Static res:Strings.ImportFromSda}" Command="{Binding ImportFromSdaCommand}" />
-              <MenuItem Header="{x:Static res:Strings.ImportMaFiles}" Command="{Binding ImportMaFilesCommand}" />
-              <MenuItem Header="{x:Static res:Strings.LinkNewAuthenticatorMenu}" Command="{Binding LinkNewCommand}" />
-              <MenuItem Header="{x:Static res:Strings.MoveFromPhone}" Command="{Binding MoveFromPhoneCommand}" />
+              <MenuItem Header="{x:Static res:Strings.AddAccountMenu}" Command="{Binding AddAccountCommand}" />
               <MenuItem Header="{x:Static res:Strings.BackUpMenu}" Command="{Binding BackUpCommand}" />
               <Separator />
               <MenuItem Header="{x:Static res:Strings.Proxies}" Command="{Binding OpenProxiesCommand}" />
@@ -109,11 +106,8 @@
       <StackPanel IsVisible="{Binding !HasAccounts}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
         <TextBlock Classes="heading" HorizontalAlignment="Center" Text="{x:Static res:Strings.EmptyTitle}" />
         <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="{x:Static res:Strings.EmptyBody}" />
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,8,0,0">
-          <Button Theme="{DynamicResource SolidButton}" Classes="Primary"
-                  Content="{x:Static res:Strings.ImportMaFiles}" Command="{Binding ImportMaFilesCommand}" />
-          <Button Content="{x:Static res:Strings.LinkNewAuthenticator}" Command="{Binding LinkNewCommand}" />
-        </StackPanel>
+        <Button Theme="{DynamicResource SolidButton}" Classes="Primary" HorizontalAlignment="Center" Margin="0,8,0,0"
+                Content="{x:Static res:Strings.AddAccount}" Command="{Binding AddAccountCommand}" />
       </StackPanel>
 
       <!-- List + detail -->

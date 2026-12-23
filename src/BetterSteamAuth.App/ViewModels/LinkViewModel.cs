@@ -60,6 +60,7 @@ public sealed partial class LinkViewModel : ObservableObject, IDisposable
     private AccountConnection? _connection;
     private TaskCompletionSource<string?>? _emailCode;
     private MaFile? _maFile;
+    private readonly Action _back;
     private ulong _steamId;
     private LoginTokens? _tokens;
     private ProxySettings? _proxySettings;
@@ -74,9 +75,11 @@ public sealed partial class LinkViewModel : ObservableObject, IDisposable
 
     /// <param name="resumeSteamId">An account whose link isn't finished; null for a new link.</param>
     /// <param name="move">Move an existing authenticator here instead of linking a new one.</param>
-    public LinkViewModel(ShellViewModel shell, ulong? resumeSteamId, bool move = false)
+    /// <param name="back">Where cancelling before anything is saved returns; the main window by default.</param>
+    public LinkViewModel(ShellViewModel shell, ulong? resumeSteamId, bool move = false, Action? back = null)
     {
         _shell = shell;
+        _back = back ?? shell.ShowMain;
         IsMove = move;
         _vault = shell.Vault ?? throw new InvalidOperationException("No vault is open.");
         _codeTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => Tick());
@@ -773,6 +776,12 @@ public sealed partial class LinkViewModel : ObservableObject, IDisposable
         if (_maFile is { FullyEnrolled: true } && _steamId != 0)
         {
             _shell.ShowMain(_steamId);
+            return;
+        }
+
+        if (_maFile is null)
+        {
+            _back();
             return;
         }
 

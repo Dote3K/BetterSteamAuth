@@ -188,10 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ImportFromSda() => _shell.ShowImport(ImportSource.SdaFolder);
-
-    [RelayCommand]
-    private void ImportMaFiles() => _shell.ShowImport(ImportSource.MaFiles);
+    private void AddAccount() => _shell.ShowAddAccount();
 
     [RelayCommand]
     private void Lock() => _shell.LockApp();
@@ -211,12 +208,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _shell.ShowChangeProxy(account.SteamId, account.Name);
         }
     }
-
-    [RelayCommand]
-    private void LinkNew() => _shell.ShowLink();
-
-    [RelayCommand]
-    private void MoveFromPhone() => _shell.ShowMoveFromPhone();
 
     [RelayCommand]
     private void BackUp() => _shell.ShowBackup(fromSettings: false);

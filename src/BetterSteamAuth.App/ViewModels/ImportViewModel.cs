@@ -48,13 +48,15 @@ public sealed partial class ImportViewModel : ObservableObject
 
     private readonly ShellViewModel _shell;
     private readonly Action _onDone;
+    private readonly Action _onCancel;
     private string? _folder;
     private List<ImportCandidate> _chosen = [];
 
-    public ImportViewModel(ShellViewModel shell, ImportSource source, Action onDone)
+    public ImportViewModel(ShellViewModel shell, ImportSource source, Action onDone, Action onCancel)
     {
         _shell = shell;
         _onDone = onDone;
+        _onCancel = onCancel;
         Source = source;
         Title = source == ImportSource.SdaFolder ? Strings.ImportFromSda : Strings.ImportMaFiles;
         Subtitle = source == ImportSource.SdaFolder ? Strings.ImportFromSdaHint : Strings.ImportMaFilesHint;
@@ -243,7 +245,7 @@ public sealed partial class ImportViewModel : ObservableObject
     private void Finish() => _onDone();
 
     [RelayCommand]
-    private void Cancel() => _onDone();
+    private void Cancel() => _onCancel();
 
     private void ReadFolder()
     {
