@@ -116,6 +116,10 @@ public sealed partial class LoginViewModel : ObservableObject
                 _ => ex.Message,
             };
         }
+        catch (RateLimitedException)
+        {
+            Error = Strings.LoginRateLimited;
+        }
         catch (HttpRequestException)
         {
             Error = Strings.LoginNetwork;

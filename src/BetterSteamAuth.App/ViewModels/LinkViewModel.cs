@@ -351,6 +351,10 @@ public sealed partial class LinkViewModel : ObservableObject, IDisposable
         {
             Error = ex.Message;
         }
+        catch (RateLimitedException)
+        {
+            Error = Strings.LoginRateLimited;
+        }
         catch (HttpRequestException)
         {
             Error = Strings.LoginNetwork;

@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BetterSteamAuth.Core.Accounts;
+using SteamKit2;
 
 namespace BetterSteamAuth.Steam;
 
@@ -60,12 +61,31 @@ public static class WebSession
     /// <summary>
     /// Makes sure <paramref name="session"/> has a valid access token (refreshing it if needed) and
     /// applies the session cookies. Returns true when the session changed and must be saved.
-    /// Throws <see cref="SessionExpiredException"/> when the user has to sign in again.
+    /// Throws <see cref="SessionExpiredException"/> when the user has to sign in again; a temporary failure
+    /// stays an <see cref="HttpRequestException"/>.
     /// </summary>
-    public static async Task<bool> EnsureAsync(AccountConnection connection, MaFileSession? session, CancellationToken cancellationToken = default)
+    public static Task<bool> EnsureAsync(AccountConnection connection, MaFileSession? session, CancellationToken cancellationToken = default)
+        => PrepareAsync(connection, session, renew: false, cancellationToken);
+
+    /// <summary>Like <see cref="EnsureAsync"/>, with a new access token even if this one looks valid, because Steam didn't take it.</summary>
+    public static Task<bool> RenewAsync(AccountConnection connection, MaFileSession? session, CancellationToken cancellationToken = default)
+        => PrepareAsync(connection, session, renew: true, cancellationToken);
+
+    private static async Task<bool> PrepareAsync(AccountConnection connection, MaFileSession? session, bool renew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        if (session is null || string.IsNullOrEmpty(session.RefreshToken) || IsExpired(session.RefreshToken, TimeSpan.Zero))
+        if (session is null || string.IsNullOrEmpty(session.RefreshToken))
+        {
+            throw new SessionExpiredException();
+        }
+
+        // This computer's clock may be wrong: ask Steam for the time before calling a token expired.
+        if (!connection.Clock.IsSynchronized && IsExpired(session.RefreshToken, connection, TimeSpan.Zero))
+        {
+            await TimeSync.SyncAsync(connection, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (IsExpired(session.RefreshToken, connection, TimeSpan.Zero))
         {
             throw new SessionExpiredException();
         }
@@ -77,7 +97,7 @@ public static class WebSession
             changed = true;
         }
 
-        if (string.IsNullOrEmpty(session.AccessToken) || IsExpired(session.AccessToken, RefreshMargin))
+        if (renew || string.IsNullOrEmpty(session.AccessToken) || IsExpired(session.AccessToken, connection, RefreshMargin))
         {
             try
             {
@@ -86,6 +106,15 @@ public static class WebSession
                 session.AccessToken = access;
                 session.RefreshToken = refresh ?? session.RefreshToken;
                 changed = true;
+            }
+            catch (LoginFailedException ex) when (ex.Result is EResult.RateLimitExceeded or EResult.AccountLoginDeniedThrottle)
+            {
+                connection.ReportLimited();
+                throw new RateLimitedException("Steam is limiting session renewals.", ex);
+            }
+            catch (LoginFailedException ex) when (IsTemporary(ex.Result))
+            {
+                throw new SteamUnavailableException(ex.Message, ex);
             }
             catch (LoginFailedException ex)
             {
@@ -97,8 +126,14 @@ public static class WebSession
         return changed;
     }
 
-    private static bool IsExpired(string token, TimeSpan margin)
-        => GetExpiry(token) is { } expiry && expiry - margin <= DateTimeOffset.UtcNow;
+    /// <summary>Results that say Steam couldn't answer, rather than that the refresh token is no good.</summary>
+    private static bool IsTemporary(EResult result)
+        => result is EResult.Invalid or EResult.Fail or EResult.NoConnection or EResult.Busy or EResult.Timeout or EResult.Pending
+            or EResult.ServiceUnavailable or EResult.TryAnotherCM or EResult.RemoteCallFailed or EResult.RemoteDisconnect
+            or EResult.IOFailure or EResult.UnexpectedError or EResult.ServiceReadOnly or EResult.ConnectFailed;
+
+    private static bool IsExpired(string token, AccountConnection connection, TimeSpan margin)
+        => GetExpiry(token) is { } expiry && (expiry - margin).ToUnixTimeSeconds() <= connection.Clock.Now;
 
     private static void ApplyCookies(AccountConnection connection, MaFileSession session)
     {

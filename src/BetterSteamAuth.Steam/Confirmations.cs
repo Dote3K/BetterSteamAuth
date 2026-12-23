@@ -106,21 +106,15 @@ public static class Confirmations
 
         using var http = CreateClient(connection);
         using var response = await http.GetAsync(new Uri(url), cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var list = await JsonSerializer.DeserializeAsync<ListResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        if (list is null || list.NeedAuth || !list.Success)
-        {
-            throw list?.NeedAuth == true || list?.Success == false
-                ? new SessionExpiredException(list.Message ?? "Steam asked to sign in again.")
-                : new HttpRequestException("Steam returned an empty confirmation list.");
-        }
-
-        return list.Conf;
+        var list = await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+        return list.Success ? list.Conf ?? [] : throw new SteamUnavailableException("Steam didn't return the confirmation list.");
     }
 
-    /// <summary>Accepts or rejects confirmations. Returns true when Steam reports success.</summary>
+    /// <summary>
+    /// Accepts or rejects confirmations. Returns true when Steam reports success, false when it says no. An
+    /// exception other than <see cref="SessionExpiredException"/> and <see cref="RateLimitedException"/> means the
+    /// answer was lost: Steam may have acted on it.
+    /// </summary>
     public static async Task<bool> RespondAsync(
         AccountConnection connection, string identitySecret, string deviceId,
         IReadOnlyCollection<MobileConfirmation> confirmations, bool accept, CancellationToken cancellationToken = default)
@@ -158,10 +152,34 @@ public static class Confirmations
 
         using (response)
         {
-            response.EnsureSuccessStatusCode();
+            return (await ReadAsync(response, cancellationToken).ConfigureAwait(false)).Success;
+        }
+    }
+
+    /// <summary>Reads Steam's reply, telling "sign in again" from "something is wrong at Steam".</summary>
+    private static async Task<ListResponse> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        // Without a session Steam may also redirect to its app's own "steammobile:" address, which can't be followed.
+        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized || (int)response.StatusCode is >= 300 and < 400)
+        {
+            throw new SessionExpiredException("Steam asked to sign in again.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new SteamUnavailableException($"Steam answered HTTP {(int)response.StatusCode}.", null, response.StatusCode);
+        }
+
+        try
+        {
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var result = await JsonSerializer.DeserializeAsync<ListResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return result?.Success == true;
+            var reply = await JsonSerializer.DeserializeAsync<ListResponse>(stream, cancellationToken: cancellationToken).ConfigureAwait(false)
+                        ?? throw new SteamUnavailableException("Steam returned an empty reply.");
+            return reply.NeedAuth ? throw new SessionExpiredException("Steam asked to sign in again.") : reply;
+        }
+        catch (JsonException ex)
+        {
+            throw new SteamUnavailableException("Steam's reply can't be read.", ex);
         }
     }
 
@@ -177,7 +195,6 @@ public static class Confirmations
     {
         [JsonPropertyName("success")] public bool Success { get; set; }
         [JsonPropertyName("needauth")] public bool NeedAuth { get; set; }
-        [JsonPropertyName("message")] public string? Message { get; set; }
-        [JsonPropertyName("conf")] public List<MobileConfirmation> Conf { get; set; } = [];
+        [JsonPropertyName("conf")] public List<MobileConfirmation>? Conf { get; set; }
     }
 }

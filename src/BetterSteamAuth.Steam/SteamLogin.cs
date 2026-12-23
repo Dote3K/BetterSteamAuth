@@ -230,9 +230,18 @@ public static class SteamLogin
         {
             response = await api.CallProtobufAsync<TResponse, TRequest>(method, func, request).ConfigureAwait(false);
         }
+        catch (WebAPIRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw new LoginFailedException(EResult.AccessDenied, $"{func} failed: HTTP {(int)ex.StatusCode}", ex);
+        }
         catch (WebAPIRequestException ex)
         {
-            throw new LoginFailedException(EResult.Fail, $"{func} failed: HTTP {(int)ex.StatusCode}", ex);
+            throw new SteamUnavailableException($"{func} failed: HTTP {(int)ex.StatusCode}", ex, ex.StatusCode);
+        }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+        {
+            // Not to be taken for the user cancelling the sign-in.
+            throw new HttpRequestException($"{func} timed out.", ex);
         }
 
         if (response.Result != EResult.OK)
