@@ -337,7 +337,8 @@
       "bettersteamauth.core": {
         "type": "Project",
         "dependencies": {
-          "Konscious.Security.Cryptography.Argon2": "[1.3.1, )"
+          "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
+          "Otp.NET": "[1.4.1, )"
         }
       },
       "bettersteamauth.steam": {
@@ -381,6 +382,12 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "2.1.14",
           "SQLitePCLRaw.core": "2.1.14"
         }
+      },
+      "Otp.NET": {
+        "type": "CentralTransitive",
+        "requested": "[1.4.1, )",
+        "resolved": "1.4.1",
+        "contentHash": "UXjZ80T6BfVACJWmEcz4UFZ93hwX3STKojKvVpPk3qUhubjnLwIiZMsI4Hh91HhYxC0JlatNdNrVK2wkv4O9/Q=="
       },
       "SteamKit2": {
         "type": "CentralTransitive",
