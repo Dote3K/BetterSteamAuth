@@ -256,6 +256,9 @@ public sealed class ConfirmationMonitor(ShellViewModel shell) : IDisposable
         }
     }
 
+    /// <summary>Whether this account is being checked right now, by its settings and what's on screen.</summary>
+    public bool WillCheck(ulong steamId) => _loops.ContainsKey(steamId) && ShouldCheck(steamId);
+
     private bool ShouldCheck(ulong steamId)
     {
         var automation = AutomationFor(steamId);

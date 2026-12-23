@@ -108,6 +108,9 @@ public sealed partial class ConfirmationItemViewModel : ObservableObject
     /// <summary>Trades with a warning or that give items for nothing always need review; others only while bulk trades are off.</summary>
     public bool NeedsTradeReview => IsTrade && (HasWarning || GivesOnly || !_policy.AcceptTradesInBulk);
 
+    /// <summary>Account changes, and trades that need review: not to be accepted from a small list.</summary>
+    public bool NeedsLook => IsDangerous || NeedsTradeReview;
+
     // Line 2, when Steam's wording is recognized: "↑ Give 3 items  ↓ Receive nothing" or "List for $X · **You receive $Y**".
     public bool HasTradeCounts => _counts is not null;
 

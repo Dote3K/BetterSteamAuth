@@ -21,7 +21,6 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
 {
     private const int CallbackMessage = 0x8001; // WM_APP + 1
     private const int WmContextMenu = 0x007B;
-    private const int WmLButtonUp = 0x0202;
     private const int WmNull = 0x0000;
     private const int NinSelect = 0x0400;
     private const int NinKeySelect = 0x0401;
@@ -43,16 +42,16 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
     private readonly int _taskbarCreated;
     private readonly string _tooltip;
     private readonly Func<IReadOnlyList<(string Label, Action Run)>> _menuSource;
-    private readonly Action _open;
+    private readonly Action _click;
     private readonly WindowsToasts? _toasts;
     private bool _disposed;
 
-    /// <param name="open">Clicking the icon.</param>
+    /// <param name="click">Clicking the icon, or choosing it with the keyboard.</param>
     /// <param name="menu">Right-click menu items, in order; built each time it opens.</param>
-    public WindowsTray(string tooltip, Action open, Func<IReadOnlyList<(string Label, Action Run)>> menu)
+    public WindowsTray(string tooltip, Action click, Func<IReadOnlyList<(string Label, Action Run)>> menu)
     {
         _tooltip = tooltip;
-        _open = open;
+        _click = click;
         _menuSource = menu;
         _wndProc = OnMessage;
         var windowClass = new WndClassEx
@@ -84,6 +83,20 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
             _toasts = new WindowsToasts(tooltip);
         }
     }
+
+    /// <summary>Where the icon is on the screen, or null when Windows doesn't say.</summary>
+    public Avalonia.PixelRect? IconPlace
+    {
+        get
+        {
+            var icon = new NotifyIconIdentifier { cbSize = Marshal.SizeOf<NotifyIconIdentifier>(), hWnd = _window, uID = 1 };
+            return ShellNotifyIconGetRect(ref icon, out var r) == 0
+                ? new Avalonia.PixelRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top)
+                : null;
+        }
+    }
+
+    public bool IsPointerOnIcon => GetCursorPos(out var p) && IconPlace is { } place && place.Contains(new Avalonia.PixelPoint(p.X, p.Y));
 
     public void Notify(string title, string text, Action? onClick = null)
     {
@@ -128,8 +141,8 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
         {
             switch ((int)(lParam.ToInt64() & 0xFFFF))
             {
-                case WmLButtonUp or NinSelect or NinKeySelect:
-                    _open();
+                case NinSelect or NinKeySelect:
+                    _click();
                     break;
                 case WmContextMenu:
                     ShowMenu();
@@ -230,6 +243,24 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct NotifyIconIdentifier
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public int uID;
+        public Guid guidItem;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct Point
     {
         public int X;
@@ -239,6 +270,9 @@ public sealed class WindowsTray : ITrayIcon, IDisposable
 #pragma warning disable SYSLIB1054 // Structs with strings need the built-in marshaller.
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "Shell_NotifyIconW")]
     private static extern bool ShellNotifyIconW(int message, ref NotifyIconData data);
+
+    [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconGetRect")]
+    private static extern int ShellNotifyIconGetRect(ref NotifyIconIdentifier identifier, out Rect place);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern uint ExtractIconExW(string file, int index, IntPtr[]? large, IntPtr[] small, uint count);

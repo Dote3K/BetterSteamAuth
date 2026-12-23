@@ -239,6 +239,25 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The app is about to lock: nothing may keep showing or sending anything.</summary>
+    public event EventHandler? Locking;
+
+    /// <summary>
+    /// Opens a confirmation's review from the tray flyout. Pages that only show things make way for it; something in
+    /// progress, such as linking an account, is left as it is.
+    /// </summary>
+    public void OpenReview(ulong steamId, ulong confirmationId)
+    {
+        BringToFront?.Invoke();
+        if (CurrentPage is SettingsViewModel or AccountDetailsViewModel or AutomationViewModel or HistoryViewModel
+            or ProxiesViewModel or RemovedAccountsViewModel)
+        {
+            ShowMain(steamId);
+        }
+
+        (CurrentPage as MainViewModel)?.OpenReview(steamId, confirmationId);
+    }
+
     /// <summary>A notification was clicked: show the window and, on the main page, select the account.</summary>
     private void OpenAccountFromNotification(ulong steamId)
     {
@@ -282,6 +301,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void SetMinimized(bool minimized)
     {
         _minimized = minimized;
+        UpdateConfirmationChecks();
+    }
+
+    private bool _flyoutOpen;
+
+    /// <summary>The tray flyout shows confirmations too, so they're checked while it's open.</summary>
+    public void SetFlyoutOpen(bool open)
+    {
+        _flyoutOpen = open;
         UpdateConfirmationChecks();
     }
 
@@ -667,6 +695,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
+        Locking?.Invoke(this, EventArgs.Empty);
         Monitor.Stop();
         SignIns.Clear();
         _historyMaintained = false;
@@ -757,10 +786,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Confirmations are on screen on the main page while the window isn't minimized.</summary>
+    /// <summary>Confirmations are on screen on the main page while the window isn't minimized, and in the tray flyout.</summary>
     private void UpdateConfirmationChecks()
     {
-        Monitor.OnScreen = CurrentPage is MainViewModel && !_minimized;
+        Monitor.OnScreen = (CurrentPage is MainViewModel && !_minimized) || _flyoutOpen;
         Monitor.Wake();
     }
 

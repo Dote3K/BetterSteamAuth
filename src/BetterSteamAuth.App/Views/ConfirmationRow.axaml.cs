@@ -12,6 +12,10 @@ public partial class ConfirmationRow : UserControl
     public static readonly StyledProperty<bool> ShowAccountProperty =
         AvaloniaProperty.Register<ConfirmationRow, bool>(nameof(ShowAccount));
 
+    /// <summary>In the tray flyout: no picture or age, and Review instead of ✓ on what must be looked at first.</summary>
+    public static readonly StyledProperty<bool> CompactProperty =
+        AvaloniaProperty.Register<ConfirmationRow, bool>(nameof(Compact));
+
     public ConfirmationRow()
     {
         InitializeComponent();
@@ -30,6 +34,12 @@ public partial class ConfirmationRow : UserControl
         {
             item.OpenDetailCommand.Execute(null);
         }
+    }
+
+    public bool Compact
+    {
+        get => GetValue(CompactProperty);
+        set => SetValue(CompactProperty, value);
     }
 
     public bool ShowAccount

@@ -110,6 +110,34 @@
   <Style Selector="Button.quick.reject:pointerover">
     <Setter Property="Foreground" Value="{DynamicResource SemiColorDanger}" />
   </Style>
+  <!-- The tray flyout's two tabs: half the width each, the current one marked along the edge. -->
+  <Style Selector="RadioButton.flyout-tab">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate TargetType="RadioButton">
+        <Border Name="Tab" Background="Transparent" BorderThickness="0,2,0,0" BorderBrush="Transparent">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Foreground" Value="{DynamicResource SemiColorText2}" />
+  </Style>
+  <Style Selector="RadioButton.flyout-tab:pointerover /template/ Border#Tab">
+    <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+  </Style>
+  <Style Selector="RadioButton.flyout-tab:focus-visible /template/ Border#Tab">
+    <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+  </Style>
+  <Style Selector="RadioButton.flyout-tab:checked">
+    <Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" />
+    <Setter Property="FontWeight" Value="{StaticResource SemiFontWeightBold}" />
+  </Style>
+  <Style Selector="RadioButton.flyout-tab:checked /template/ Border#Tab">
+    <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+  </Style>
   <Style Selector="Border.panel">
     <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
     <Setter Property="BorderThickness" Value="1" />

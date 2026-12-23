@@ -488,6 +488,11 @@
   <data name="KeepInTray" xml:space="preserve"><value>Keep running in the tray</value></data>
   <data name="KeepInTrayBody" xml:space="preserve"><value>Closing the window leaves the app running, so checks and automation continue.</value></data>
   <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="TrayCodes" xml:space="preserve"><value>Codes</value></data>
+  <data name="TrayConfirmationsFormat" xml:space="preserve"><value>Confirmations {0}</value></data>
+  <data name="TraySecondsFormat" xml:space="preserve"><value>{0}s</value></data>
+  <data name="TrayChecking" xml:space="preserve"><value>Checking for confirmations…</value></data>
+  <data name="TrayLocked" xml:space="preserve"><value>BetterSteamAuth is locked</value></data>
   <data name="TrayStillRunning" xml:space="preserve"><value>BetterSteamAuth is still running in the tray.</value></data>
   <data name="NotifyNewOneFormat" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="NotifyNewManyFormat" xml:space="preserve"><value>{0} new confirmations</value></data>

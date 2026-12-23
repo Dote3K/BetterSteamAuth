@@ -7,8 +7,9 @@
              x:Class="BetterSteamAuth.App.Views.ConfirmationRow"
              x:DataType="vm:ConfirmationItemViewModel">
   <Border Classes.danger-row="{Binding IsDangerous}" Background="Transparent" Cursor="Hand">
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-      <Border Classes="conf-icon" VerticalAlignment="Center" ClipToBounds="True">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Border Classes="conf-icon" VerticalAlignment="Center" ClipToBounds="True" Margin="0,0,14,0"
+              IsVisible="{Binding !$parent[views:ConfirmationRow].Compact}">
         <Panel>
           <Image Source="{Binding Picture}" Stretch="UniformToFill" IsVisible="{Binding HasPicture}" />
           <Panel IsVisible="{Binding !HasPicture}">
@@ -20,7 +21,9 @@
       </Border>
 
       <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Headline}" ToolTip.Tip="{Binding Headline}"
+                   IsVisible="{Binding $parent[views:ConfirmationRow].Compact}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding !$parent[views:ConfirmationRow].Compact}">
           <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Headline}" />
           <TextBlock Grid.Column="1" Classes="caption hint" Text="{Binding Meta}"
                      IsVisible="{Binding !$parent[views:ConfirmationRow].ShowAccount}" />
@@ -57,7 +60,7 @@
         </Grid>
         <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{x:Static res:Strings.DangerousHint}"
                    IsVisible="{Binding IsDangerous}" />
-        <TextBlock Classes="caption danger" Text="{Binding Error}"
+        <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding Error}"
                    IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <!-- Trade that needs review: confirm inline -->
@@ -79,9 +82,24 @@
         <TextBlock Classes="caption" Text="{x:Static res:Strings.Sending}" IsVisible="{Binding IsSending}" />
       </StackPanel>
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="14,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+        <Button Theme="{DynamicResource BorderlessButton}" Classes="Primary" Padding="8,6" Content="{x:Static res:Strings.Review}"
+                Command="{Binding OpenDetailCommand}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="$parent[views:ConfirmationRow].Compact" />
+              <Binding Path="NeedsLook" />
+            </MultiBinding>
+          </Button.IsVisible>
+        </Button>
         <Button Classes="quick accept" Command="{Binding AcceptCommand}"
                 AutomationProperties.Name="{x:Static res:Strings.Accept}" ToolTip.Tip="{x:Static res:Strings.Accept}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="!$parent[views:ConfirmationRow].Compact" />
+              <Binding Path="!NeedsLook" />
+            </MultiBinding>
+          </Button.IsVisible>
           <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconTick}" />
         </Button>
         <Button Classes="quick reject" Command="{Binding RejectCommand}"

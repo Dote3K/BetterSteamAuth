@@ -31,14 +31,20 @@ public partial class App : Application
             shell.BringToFront = window.ShowFromTray;
             if (OperatingSystem.IsWindows())
             {
-                var tray = new Services.WindowsTray(Strings.AppName, window.ShowFromTray, () =>
+                Services.TrayFlyout? flyout = null;
+                var tray = new Services.WindowsTray(Strings.AppName, () => flyout?.Toggle(), () =>
                 [
                     (Strings.OpenApp, window.ShowFromTray),
                     .. shell.CanLockNow ? new[] { (Strings.LockApp, (Action)shell.LockApp) } : [],
                     (Strings.Quit, () => desktop.Shutdown()),
                 ]);
                 shell.Tray = tray;
-                desktop.ShutdownRequested += (_, _) => ((IDisposable)tray).Dispose();
+                flyout = new Services.TrayFlyout(shell, () => tray.IconPlace, () => tray.IsPointerOnIcon);
+                desktop.ShutdownRequested += (_, _) =>
+                {
+                    flyout.Dispose();
+                    ((IDisposable)tray).Dispose();
+                };
             }
 
             // A failed command or timer would otherwise close the app (and an authenticator that vanishes mid-task is

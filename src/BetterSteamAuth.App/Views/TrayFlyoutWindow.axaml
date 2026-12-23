@@ -1,0 +1,97 @@
+<!-- The small window at the tray icon: codes, and every account's confirmations. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BetterSteamAuth.App.ViewModels"
+        xmlns:views="using:BetterSteamAuth.App.Views"
+        xmlns:res="using:BetterSteamAuth.App.Resources"
+        x:Class="BetterSteamAuth.App.Views.TrayFlyoutWindow"
+        x:DataType="vm:TrayFlyoutViewModel"
+        Title="{x:Static res:Strings.AppName}"
+        Icon="avares://BetterSteamAuth/Assets/app.ico"
+        Width="360" CanResize="False" ShowInTaskbar="False" Topmost="True"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True"
+        WindowStartupLocation="Manual">
+  <Window.Styles>
+    <Style Selector="views|ConfirmationRow Button.quick">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+    </Style>
+  </Window.Styles>
+  <Panel>
+    <!-- Locked -->
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="16,0" VerticalAlignment="Center" IsVisible="{Binding IsLocked}">
+      <PathIcon Width="14" Height="14" Classes="secondary" Data="{StaticResource SemiIconLock}" />
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Static res:Strings.TrayLocked}" />
+      <Button Grid.Column="2" Theme="{DynamicResource SolidButton}" Classes="Primary"
+              Content="{x:Static res:Strings.Unlock}" Command="{Binding OpenAppCommand}" />
+    </Grid>
+
+    <DockPanel IsVisible="{Binding !IsLocked}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="12,12,8,8">
+        <TextBox x:Name="Search" PlaceholderText="{x:Static res:Strings.Search}" Text="{Binding SearchText}">
+          <TextBox.InnerLeftContent>
+            <PathIcon Width="14" Height="14" Margin="10,0,0,0" Data="{StaticResource SemiIconSearch}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <TextBlock Grid.Column="1" Classes="caption" MinWidth="24" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding SecondsLeftText}" />
+        <Button Grid.Column="2" Theme="{DynamicResource BorderlessButton}" Padding="8" Command="{Binding OpenAppCommand}"
+                AutomationProperties.Name="{x:Static res:Strings.OpenApp}" ToolTip.Tip="{x:Static res:Strings.OpenApp}">
+          <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconMaximize}" />
+        </Button>
+      </Grid>
+
+      <!-- Tabs, nearest the icon -->
+      <Border DockPanel.Dock="Bottom" Classes="divider-top">
+        <Grid ColumnDefinitions="*,*">
+          <RadioButton Classes="flyout-tab" GroupName="flyout" IsChecked="{Binding ShowCodes}" Content="{x:Static res:Strings.TrayCodes}" />
+          <RadioButton Grid.Column="1" Classes="flyout-tab" GroupName="flyout" IsChecked="{Binding ShowConfirmations}" Content="{Binding ConfirmationsLabel}" />
+        </Grid>
+      </Border>
+
+      <Panel>
+        <ListBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding Selected}" IsVisible="{Binding ShowCodes}" Tapped="OnAccountTapped">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:AccountItemViewModel">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Height="32" Margin="4,0" Background="Transparent">
+                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                <PathIcon Grid.Column="1" Width="14" Height="14" Classes="warning" Data="{StaticResource SemiIconAlertCircle}"
+                          IsVisible="{Binding HasProblem}" ToolTip.Tip="{Binding Problem}" />
+                <TextBlock Grid.Column="2" Classes="code-list" VerticalAlignment="Center" Text="{Binding Code}" IsVisible="{Binding !JustCopied}" />
+                <TextBlock Grid.Column="2" Classes="accent" VerticalAlignment="Center" Text="{x:Static res:Strings.Copied}" IsVisible="{Binding JustCopied}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <DockPanel IsVisible="{Binding ShowConfirmations}">
+          <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="16,8" Text="{Binding FailedText}" ToolTip.Tip="{Binding FailedNames}"
+                     IsVisible="{Binding FailedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Panel>
+            <TextBlock Classes="secondary" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding EmptyText}" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Waiting}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AccountItemViewModel">
+                    <StackPanel Margin="16,8" Spacing="16">
+                      <TextBlock Classes="caption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                      <ItemsControl ItemsSource="{Binding Confirmations}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ConfirmationItemViewModel">
+                            <views:ConfirmationRow Compact="True" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+        </DockPanel>
+      </Panel>
+    </DockPanel>
+  </Panel>
+</Window>
