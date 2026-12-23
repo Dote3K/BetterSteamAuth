@@ -41,7 +41,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
     private int _saveCountdown = -1;
     private bool _loading = true;
 
-    public AccountDetailsViewModel(ShellViewModel shell, ulong steamId)
+    public AccountDetailsViewModel(ShellViewModel shell, ulong steamId, string? notice = null)
     {
         _shell = shell;
         _vault = shell.Vault ?? throw new InvalidOperationException("No vault is open.");
@@ -72,6 +72,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
         var history = _vault.ListHistory(steamId, RecentHistoryCount + 1);
         RecentHistory = [.. history.Take(RecentHistoryCount).Select(e => new HistoryItemViewModel(e))];
         HasMoreHistory = history.Count > RecentHistoryCount;
+        Notice = notice;
         _loading = false;
 
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => Tick());
@@ -189,7 +190,8 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
 
     public string RemoveTitle => string.Format(CultureInfo.CurrentCulture, RemoveTitleFormat, Name);
 
-    [ObservableProperty] public partial string? ExportMessage { get; private set; }
+    /// <summary>One line at the top about what was just done, e.g. an export or an answered sign-in.</summary>
+    [ObservableProperty] public partial string? Notice { get; private set; }
 
     partial void OnRevealPasswordChanged(string value) => RevealError = null;
 
@@ -226,6 +228,9 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
 
     [RelayCommand]
     private void Relogin() => _shell.ShowLogin(_steamId, Name, () => _shell.ShowAccountDetails(_steamId));
+
+    [RelayCommand]
+    private void QrSignIn() => _shell.ShowQrSignIn(_steamId, Name, notice => _shell.ShowAccountDetails(_steamId, notice));
 
     [RelayCommand]
     private void ChangeProxy() => _shell.ShowChangeProxy(_steamId, Name, () => _shell.ShowAccountDetails(_steamId));
@@ -330,11 +335,11 @@ public sealed partial class AccountDetailsViewModel : ObservableObject, IDisposa
         try
         {
             await File.WriteAllTextAsync(path, _vault.Load(_steamId).ToJson()).ConfigureAwait(true);
-            ExportMessage = Strings.ExportedPlain;
+            Notice = Strings.ExportedPlain;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ExportMessage = Strings.ExportFileFailed;
+            Notice = Strings.ExportFileFailed;
         }
     }
 

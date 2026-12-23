@@ -36,7 +36,7 @@
       <Border Classes="panel" MaxWidth="460" Margin="28,32" VerticalAlignment="Top" ClipToBounds="True"
               XYFocus.NavigationModes="Enabled">
         <StackPanel>
-            <Button Classes="choice" Command="{Binding ImportFromSdaCommand}"
+            <Button Name="FirstChoice" Classes="choice" Command="{Binding ImportFromSdaCommand}"
                     AutomationProperties.Name="{x:Static res:Strings.ImportFromSda}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Spacing="2">

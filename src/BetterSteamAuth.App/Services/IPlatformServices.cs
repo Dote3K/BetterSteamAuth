@@ -1,9 +1,15 @@
 namespace BetterSteamAuth.App.Services;
 
+/// <summary>An image's pixels: 4 bytes each (blue, green, red, alpha), rows without padding.</summary>
+public sealed record ImagePixels(byte[] Bgra, int Width, int Height);
+
 /// <summary>Window-level services view models need: clipboard and file pickers.</summary>
 public interface IPlatformServices
 {
     Task CopyTextAsync(string text);
+
+    /// <summary>The image on the clipboard, or null when there is none.</summary>
+    Task<ImagePixels?> ReadClipboardImageAsync();
 
     Task OpenUriAsync(Uri uri);
 

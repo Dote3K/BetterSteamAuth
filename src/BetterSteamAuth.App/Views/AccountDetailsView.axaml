@@ -101,8 +101,8 @@
           </StackPanel>
         </Grid>
 
-        <TextBlock Classes="secondary" Margin="0,16,0,0" TextWrapping="Wrap" Text="{Binding ExportMessage}"
-                   IsVisible="{Binding ExportMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="secondary" Margin="0,16,0,0" TextWrapping="Wrap" Text="{Binding Notice}"
+                   IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <!-- Remove confirmation -->
         <Border Classes="banner-danger" Margin="0,24,0,0" Padding="16,14" IsVisible="{Binding IsConfirmingRemove}">
@@ -137,6 +137,14 @@
                 </StackPanel>
                 <Button Grid.Column="2" Classes="action Primary" Theme="{DynamicResource BorderlessButton}"
                         Content="{x:Static res:Strings.Relogin}" Command="{Binding ReloginCommand}" />
+              </Grid>
+            </Border>
+            <Border Classes="row">
+              <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="label secondary" Text="{x:Static res:Strings.QrSignIn}" />
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{x:Static res:Strings.QrSignInBody}" />
+                <Button Grid.Column="2" Classes="action Primary" Theme="{DynamicResource BorderlessButton}"
+                        Content="{x:Static res:Strings.PasteCode}" Command="{Binding QrSignInCommand}" />
               </Grid>
             </Border>
             <Border Classes="row last">

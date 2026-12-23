@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Input.Platform;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using BetterSteamAuth.App.Services;
 using BetterSteamAuth.App.ViewModels;
@@ -83,6 +85,44 @@ public partial class MainWindow : Window, IPlatformServices
                 await Task.Delay(50 * attempt);
             }
         }
+    }
+
+    public async Task<ImagePixels?> ReadClipboardImageAsync()
+    {
+        if (Clipboard is not { } clipboard)
+        {
+            return null;
+        }
+
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var bitmap = await clipboard.TryGetBitmapAsync();
+                return bitmap is null ? null : ReadPixels(bitmap);
+            }
+            catch (System.Runtime.InteropServices.COMException) when (attempt < 5)
+            {
+                await Task.Delay(50 * attempt);
+            }
+        }
+    }
+
+    private static ImagePixels ReadPixels(Bitmap bitmap)
+    {
+        var size = bitmap.PixelSize;
+        using var copy = new WriteableBitmap(size, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Opaque);
+        using var buffer = copy.Lock();
+        bitmap.CopyPixels(buffer);
+
+        int stride = size.Width * 4;
+        byte[] pixels = new byte[stride * size.Height];
+        for (int row = 0; row < size.Height; row++)
+        {
+            System.Runtime.InteropServices.Marshal.Copy(buffer.Address + (row * buffer.RowBytes), pixels, row * stride, stride);
+        }
+
+        return new ImagePixels(pixels, size.Width, size.Height);
     }
 
     public Task OpenUriAsync(Uri uri) => Launcher.LaunchUriAsync(uri);

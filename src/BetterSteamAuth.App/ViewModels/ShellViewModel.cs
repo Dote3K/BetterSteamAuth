@@ -447,11 +447,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         CheckAutoBackup();
     }
 
-    public void ShowAccountDetails(ulong steamId) => SwitchTo(new AccountDetailsViewModel(this, steamId));
+    /// <param name="notice">One line at the top, e.g. about what was just done.</param>
+    public void ShowAccountDetails(ulong steamId, string? notice = null) => SwitchTo(new AccountDetailsViewModel(this, steamId, notice));
 
     /// <summary>Review one waiting sign-in; <paramref name="done"/> leaves after an answer, with a line about it.</summary>
     public void ShowSignInReview(ulong steamId, string accountName, SignInRequest request, bool fromQrCode, Action back, Action<string> done)
         => SwitchTo(new SignInReviewViewModel(this, steamId, accountName, request, fromQrCode, back, done));
+
+    /// <summary>Sign another device in with its QR code; <paramref name="leave"/> gets a line about the answer, or null.</summary>
+    public void ShowQrSignIn(ulong steamId, string accountName, Action<string?> leave)
+        => SwitchTo(new QrSignInViewModel(this, steamId, accountName, leave));
 
     public void ShowAutomation(ulong steamId, string accountName) => SwitchTo(new AutomationViewModel(this, steamId, accountName));
 
