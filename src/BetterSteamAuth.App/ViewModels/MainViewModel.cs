@@ -14,23 +14,20 @@ namespace BetterSteamAuth.App.ViewModels;
 /// <summary>Main window: account list, shared timer, and the selected account's code.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    /// <summary>When fewer seconds are left, Copy copies the next code instead.</summary>
-    private const int CopyNextThreshold = 5;
-
     private static readonly CompositeFormat SecondsLeftFormat = CompositeFormat.Parse(Strings.SecondsLeftFormat);
 
     private static readonly CompositeFormat RemovedFormat = CompositeFormat.Parse(Strings.RemovedFormat);
     private static readonly CompositeFormat RestartToUpdateFormat = CompositeFormat.Parse(Strings.RestartToUpdateFormat);
     private static readonly CompositeFormat UpdateBarDownloadingFormat = CompositeFormat.Parse(Strings.UpdateBarDownloadingFormat);
     private static readonly CompositeFormat UpdateBarReadyFormat = CompositeFormat.Parse(Strings.UpdateReadyFormat);
-    private static readonly CompositeFormat AutoAcceptsTipFormat = CompositeFormat.Parse(Strings.AutoAcceptsTip);
     private const int NoticeSeconds = 10;
     private const int TicksPerSecond = 4;
     private static readonly TimeSpan SelectionSettles = TimeSpan.FromMilliseconds(400);
     private int _removedSecondsLeft = NoticeSeconds * TicksPerSecond;
     private bool _selectingQuietly;
 
-    private readonly List<AccountItemViewModel> _all = [];
+    private readonly AccountBoard _board;
+    private readonly IReadOnlyList<AccountItemViewModel> _all;
     private readonly DispatcherTimer _timer;
     private readonly CancellationTokenSource _polling = new();
 
@@ -44,29 +41,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var vault = shell.Vault ?? throw new InvalidOperationException("No vault is open.");
         CanLock = vault.IsEncrypted;
 
-        foreach (var entry in vault.ListAccounts())
-        {
-            var maFile = vault.Load(entry.SteamId);
-            if (string.IsNullOrEmpty(maFile.SharedSecret))
-            {
-                continue;
-            }
-
-            _all.Add(new AccountItemViewModel(
-                entry.SteamId,
-                maFile.AccountName ?? entry.SteamId.ToString(CultureInfo.InvariantCulture),
-                Convert.FromBase64String(maFile.SharedSecret),
-                shell.ConnectionFor(entry.SteamId).Clock)
-            {
-                // Only accounts linked here (they have a device profile) can be unfinished; imported
-                // maFiles from other tools may lack fully_enrolled.
-                IsLinkPending = !maFile.FullyEnrolled && vault.GetDeviceProfile(entry.SteamId) is not null,
-                AutoAccepts = AutoAcceptsNow(shell, entry.SteamId),
-                AutomationTip = string.Format(
-                    CultureInfo.CurrentCulture, AutoAcceptsTipFormat,
-                    AutomationViewModel.Summary(shell.Monitor.AutomationFor(entry.SteamId), checksInBackground: true)),
-            });
-        }
+        // The shell's monitor checks every account on its own schedule; this page shows the results.
+        _board = new AccountBoard(shell, OpenDetail);
+        _board.Changed += (_, _) => UpdateAllUnreachable();
+        _all = _board.Accounts;
+        UpdateAllUnreachable();
 
         ApplyFilter();
         SelectQuietly(Accounts.FirstOrDefault(a => a.SteamId == selectSteamId) ?? Accounts.FirstOrDefault());
@@ -83,17 +62,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick());
         _timer.Start();
 
-        Inbox = new InboxViewModel(_all, RespondAsync, RefreshAllAsync, () => IsInboxOpen = false, shell.ConfirmationPolicy);
-
-        // The shell's monitor checks every account on its own schedule; this page shows the results.
-        shell.Monitor.Checked += OnChecked;
-        foreach (var account in _all)
-        {
-            if (shell.Monitor.Latest(account.SteamId) is { } latest)
-            {
-                Apply(account, latest);
-            }
-        }
+        Inbox = new InboxViewModel(_all, _board.AnswerAsync, RefreshAllAsync, () => IsInboxOpen = false, shell.ConfirmationPolicy);
     }
 
     public bool CanLock { get; }
@@ -109,12 +78,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         SelectQuietly(Accounts.FirstOrDefault(a => a.SteamId == steamId) ?? SelectedAccount);
-    }
-
-    private static bool AutoAcceptsNow(ShellViewModel shell, ulong steamId)
-    {
-        var automation = shell.Monitor.AutomationFor(steamId);
-        return automation.AcceptsAny && shell.Monitor.ChecksInBackground(automation);
     }
 
     public ObservableCollection<AccountItemViewModel> Accounts { get; } = [];
@@ -145,6 +108,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Detail = new ConfirmationDetailViewModel(_shell, account, item, CloseDetail);
     }
 
+    /// <summary>Opens a confirmation's review (from the tray flyout), or just its account if it's gone by now.</summary>
+    public void OpenReview(ulong steamId, ulong confirmationId)
+    {
+        SelectAccount(steamId);
+        if (_all.FirstOrDefault(a => a.SteamId == steamId) is { } account
+            && account.Confirmations.FirstOrDefault(c => c.Id == confirmationId) is { } item)
+        {
+            OpenDetail(account, item);
+        }
+    }
+
     private void CloseDetail()
     {
         Detail?.Dispose();
@@ -160,7 +134,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value is { Selection: null })
         {
             value.Selection = new InboxViewModel(
-                [value], RespondAsync, () => _shell.Monitor.CheckNowAsync(value.SteamId), () => { }, _shell.ConfirmationPolicy);
+                [value], _board.AnswerAsync, () => _shell.Monitor.CheckNowAsync(value.SteamId), () => { }, _shell.ConfirmationPolicy);
         }
 
         if (value is not null && !_selectingQuietly)
@@ -248,10 +222,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        string code = SteamGuardCode.SecondsRemaining(account.Clock.Now) <= CopyNextThreshold
-            ? account.NextCode()
-            : account.Code;
-        await _shell.Platform.CopyTextAsync(code).ConfigureAwait(true);
+        await _shell.Platform.CopyTextAsync(account.CodeToCopy()).ConfigureAwait(true);
 
         CopyLabel = Strings.Copied;
         await Task.Delay(1200).ConfigureAwait(true);
@@ -419,13 +390,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private Task RefreshAllAsync() => _shell.Monitor.CheckAllNowAsync();
 
-    /// <summary>Sends one row, or one account's part of a batch in a single request.</summary>
-    private async Task RespondAsync(AccountItemViewModel account, IReadOnlyList<ConfirmationItemViewModel> items, bool accept)
-    {
-        var report = await _shell.Sender.SendAsync(account.SteamId, [.. items.Select(i => i.Confirmation)], accept).ConfigureAwait(true);
-        account.ShowAnswers(items, report);
-    }
-
     public void Dispose()
     {
         Detail?.Dispose();
@@ -435,66 +399,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             account.Selection?.Dispose();
         }
 
-        _shell.Monitor.Checked -= OnChecked;
         _polling.Cancel();
         _polling.Dispose();
         _timer.Stop();
-        foreach (var account in _all)
-        {
-            account.ForgetSecret();
-        }
+        _board.Dispose();
     }
-
-    private void OnChecked(object? sender, Services.AccountCheck check)
-    {
-        if (_all.FirstOrDefault(a => a.SteamId == check.SteamId) is { } account)
-        {
-            Apply(account, check);
-        }
-    }
-
-    /// <summary>Shows an account's latest check: its confirmations, or why they couldn't be loaded.</summary>
-    private void Apply(AccountItemViewModel account, Services.AccountCheck check)
-    {
-        account.ShowProblem(check);
-        UpdateAllUnreachable();
-        if (check.Problem is not null && check.Confirmations.Count == 0)
-        {
-            return;
-        }
-
-        account.SetConfirmations(check.Confirmations, c => new ConfirmationItemViewModel(
-            c, account.Name, _shell.ConfirmationPolicy, (item, accept) => RespondAsync(account, [item], accept))
-        { Open = i => OpenDetail(account, i), Picture = SampleMode.IsOn ? SamplePicture(c) : null });
-        if (!SampleMode.IsOn && check.Problem is null)
-        {
-            _ = LoadPicturesAsync(account, _shell.ConnectionFor(account.SteamId), _polling.Token);
-        }
-    }
-
-    /// <summary>Avatars and item images for new rows, one at a time through the account's connection.</summary>
-    private static async Task LoadPicturesAsync(AccountItemViewModel account, AccountConnection connection, CancellationToken cancellationToken)
-    {
-        try
-        {
-            foreach (var item in account.Confirmations.Where(c => c.WantsPicture && !c.PictureRequested).ToList())
-            {
-                item.PictureRequested = true;
-                item.Picture = await Services.SteamImages.LoadAsync(connection, item.Confirmation.Icon, cancellationToken).ConfigureAwait(true);
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // Page closed.
-        }
-    }
-
-    private static Avalonia.Media.Imaging.Bitmap? SamplePicture(MobileConfirmation confirmation)
-#if DEBUG
-        => SampleConfirmations.Picture(confirmation);
-#else
-        => null;
-#endif
 
     /// <summary>
     /// "Couldn't reach Steam. Next try at 14:32." once for the whole window when no account can, instead of a warning on
@@ -547,12 +456,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             RemovedText = null;
         }
 
-        foreach (var account in _all)
-        {
-            account.RefreshIfRotated();
-        }
+        _board.RefreshCodes();
 
-        long now = (SelectedAccount ?? _all.FirstOrDefault())?.Clock.Now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long now = (SelectedAccount ?? (_all.Count > 0 ? _all[0] : null))?.Clock.Now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         SecondsRemaining = SteamGuardCode.SecondsRemaining(now);
         SecondsLeftText = string.Format(CultureInfo.CurrentCulture, SecondsLeftFormat, SecondsRemaining);
     }

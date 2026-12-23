@@ -10,6 +10,9 @@ namespace BetterSteamAuth.App.ViewModels;
 public sealed partial class AccountItemViewModel(ulong steamId, string name, byte[] sharedSecret, SteamClock clock)
     : ObservableObject
 {
+    /// <summary>When fewer seconds are left, copying copies the next code instead.</summary>
+    private const int CopyNextThreshold = 5;
+
     private long _period = -1;
 
     public ulong SteamId { get; } = steamId;
@@ -143,8 +146,17 @@ public sealed partial class AccountItemViewModel(ulong steamId, string name, byt
         }
     }
 
-    /// <summary>The code of the next period, used when copying in the last seconds.</summary>
-    public string NextCode() => SteamGuardCode.Generate(sharedSecret, Clock.Now + SteamGuardCode.PeriodSeconds);
+    /// <summary>The current code, or the next one when this one is about to run out.</summary>
+    public string CodeToCopy()
+    {
+        long now = Clock.Now;
+        return SteamGuardCode.Generate(
+            sharedSecret, SteamGuardCode.SecondsRemaining(now) <= CopyNextThreshold ? now + SteamGuardCode.PeriodSeconds : now);
+    }
+
+    /// <summary>Shown for a moment in place of the code in the tray flyout.</summary>
+    [ObservableProperty]
+    public partial bool JustCopied { get; set; }
 
     /// <summary>
     /// Replaces the list with what Steam returned, keeping rows the user is acting on
