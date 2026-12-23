@@ -18,6 +18,8 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="SteamKit2" Version="3.5.0" />
+    <!-- Reads the sign-in QR code from an image the user pastes. -->
+    <PackageVersion Include="ZXing.Net" Version="0.16.11" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>

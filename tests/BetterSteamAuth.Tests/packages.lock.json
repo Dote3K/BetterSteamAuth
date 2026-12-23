@@ -172,7 +172,8 @@
         "type": "Project",
         "dependencies": {
           "BetterSteamAuth.Core": "[1.0.0, )",
-          "SteamKit2": "[3.5.0, )"
+          "SteamKit2": "[3.5.0, )",
+          "ZXing.Net": "[0.16.11, )"
         }
       },
       "bettersteamauth.storage": {
@@ -219,6 +220,12 @@
           "ZstdSharp.Port": "0.8.8",
           "protobuf-net": "3.4.30"
         }
+      },
+      "ZXing.Net": {
+        "type": "CentralTransitive",
+        "requested": "[0.16.11, )",
+        "resolved": "0.16.11",
+        "contentHash": "OZfAVu88hl87BffQ+rlWCj/vLvAhhCK4QnFaoveeF/MY8SjHNSYBQ3qyUEWlPKNgBQGh1syXhCDg10vUnCsqkg=="
       }
     },
     "net10.0/win-x64": {
