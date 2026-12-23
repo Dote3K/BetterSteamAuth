@@ -27,6 +27,7 @@ public sealed partial class RestoreViewModel : ObservableObject, IDisposable
     private static readonly CompositeFormat AlreadyHereFormat = CompositeFormat.Parse(Strings.RestoreAlreadyHereFormat);
     private static readonly CompositeFormat RestoredFormat = CompositeFormat.Parse(Strings.RestoredFormat);
     private static readonly CompositeFormat KeptFormat = CompositeFormat.Parse(Strings.RestoreKeptFormat);
+    private static readonly CompositeFormat NotesLeftOutFormat = CompositeFormat.Parse(Strings.RestoreNotesLeftOutFormat);
 
     private readonly ShellViewModel _shell;
     private readonly Vault? _vault;
@@ -74,6 +75,8 @@ public sealed partial class RestoreViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string Summary { get; private set; } = "";
     [ObservableProperty] public partial string? WillAdd { get; private set; }
     [ObservableProperty] public partial string? AlreadyHere { get; private set; }
+    /// <summary>Password and 2FA notes this app can't keep because it has no password.</summary>
+    [ObservableProperty] public partial string? NotesLeftOut { get; private set; }
     [ObservableProperty] public partial bool CanRestore { get; private set; }
     [ObservableProperty] public partial string DoneText { get; private set; } = "";
     [ObservableProperty] public partial string? DoneNote { get; private set; }
@@ -196,6 +199,9 @@ public sealed partial class RestoreViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void SetPassword() => _shell.ShowPassword();
+
+    [RelayCommand]
     private void Open() => _shell.ShowMain();
 
     private void ShowPreview()
@@ -215,6 +221,8 @@ public sealed partial class RestoreViewModel : ObservableObject, IDisposable
         int here = candidates.Count - toAdd;
         WillAdd = toAdd > 0 ? string.Format(CultureInfo.CurrentCulture, WillAddFormat, toAdd) : Strings.RestoreNothingToAdd;
         AlreadyHere = here > 0 ? string.Format(CultureInfo.CurrentCulture, AlreadyHereFormat, here) : null;
+        int leftOut = _vault.CountNotesLeftOut(_backup.Vault);
+        NotesLeftOut = leftOut > 0 ? string.Format(CultureInfo.CurrentCulture, NotesLeftOutFormat, leftOut) : null;
         CanRestore = toAdd > 0;
         Step = RestoreStep.Preview;
     }
